@@ -21,6 +21,8 @@ const DIFF = [
 ]
 const MATE = { speed: 0.93, react: 0.3, tackle: 1.0, err: 0.3, reach: 1.3, pass: 0.7, bike: 0.5 }
 const P_SPEED = 7.4
+// top running speed now, with TUNE.runSpeed applied (read live so the dev drawer slider works)
+const pSpeed = () => P_SPEED * (typeof TUNE !== 'undefined' && TUNE.runSpeed ? TUNE.runSpeed : 1)
 
 // ================= helpers =================
 const $ = (id) => document.getElementById(id)
@@ -81,6 +83,10 @@ const TUNE = {
   cloudShadow: 0.35, // strength of drifting cloud shadows on the grass
   grassDensity: 1.0, // 0–1 share of 3D grass tufts drawn
   dapple: 1.0, // 0–1 strength of leaf shade and sun flecks under the trees
+  strideRate: 1.12, // how fast the legs cycle for a given speed (higher = quicker, snappier steps)
+  playerStyle: 2, // 0 = original primitive kids, 1 = Bicycle Kicks kids (bkkid.js), 2 = male/female player meshes (players.js)
+  runSpeed: 0.78, // player top speed × 7.4 m/s (dashes add 50%); 1 = the original arcade pace
+  playerHeight: 1.75, // player mesh height in metres (world units); the ball is 0.3 across
   ink: 1.0, // 0–1 strength of the cel ink outlines
   cameraAim: 2.9, // camera look-at height in metres: higher shows more sky and town, less near pitch
   cameraSide: 'near', // reserved for the Side toggle; only 'near' is built

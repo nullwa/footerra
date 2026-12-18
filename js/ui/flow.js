@@ -3,7 +3,14 @@
 let menuSel = 0
 function showScreen(id) {
   document.querySelectorAll('.scr').forEach((s) => s.classList.toggle('show', s.id === id))
+  document.body.classList.toggle('bd', id === 'title' || id === 'menu')
+  backdropTime()
 }
+// the painted backdrop follows the light mode: daylight park, or the floodlit version at dusk / night
+function backdropTime() {
+  document.body.classList.toggle('bd-night', TUNE.sunMode === 'dusk' || TUNE.sunMode === 'night')
+}
+Bus.on('look', backdropTime)
 function moveSel(d) {
   const opts = [...document.querySelectorAll('#menu .opt')]
   menuSel = (menuSel + d + opts.length) % opts.length
@@ -119,3 +126,8 @@ $('devB').onclick = () => DevDrawer.toggle()
 Bus.on('look', ({ mode }) => ($('sunB').textContent = { day: '☀', golden: '🌇', dusk: '🌆', night: '🌙' }[mode]))
 if (isTouch) $('startTxt').textContent = 'TAP TO START'
 
+// the title screen is up from the start, without a showScreen call
+if (game.state === 'title') {
+  document.body.classList.add('bd')
+  backdropTime()
+}

@@ -2,14 +2,19 @@
 // ================= dev drawer =================
 // Collapsible tuning panel: ` (backtick) or the ⚙ button. Values persist in localStorage; "Copy" puts the JSON on the clipboard.
 const DevDrawer = (() => {
-  const KEY = 'overhead.tune.v1'
+  // v2 stores only the values you changed, so new defaults in config.js still reach you.
+  // (v1 stored a full snapshot of TUNE, which silently overrode every later default; it is dropped.)
+  const KEY = 'overhead.tune.v2'
   const DEFAULTS = { ...TUNE }
   try {
+    localStorage.removeItem('overhead.tune.v1')
     Object.assign(TUNE, JSON.parse(localStorage.getItem(KEY) || '{}'))
   } catch (e) {}
   const save = () => {
+    const diff = {}
+    for (const k in TUNE) if (TUNE[k] !== DEFAULTS[k]) diff[k] = TUNE[k]
     try {
-      localStorage.setItem(KEY, JSON.stringify(TUNE))
+      localStorage.setItem(KEY, JSON.stringify(diff))
     } catch (e) {}
   }
   // [key, label, min, max, step, unit, onChange]
@@ -21,6 +26,10 @@ const DevDrawer = (() => {
     ['cloudShadow', 'Cloud shadows', 0, 0.8, 0.05, ''],
     ['grassDensity', 'Grass density', 0, 1, 0.05, ''],
     ['dapple', 'Leaf dapple', 0, 1, 0.05, ''],
+    ['strideRate', 'Stride rate', 0.8, 1.5, 0.02, '×'],
+    ['playerStyle', 'Players: old · kids · new', 0, 2, 1, ''],
+    ['playerHeight', 'Player height', 1.3, 2.2, 0.05, ' m'],
+    ['runSpeed', 'Run speed', 0.5, 1.2, 0.02, '×'],
     ['ink', 'Ink outlines', 0, 1, 0.05, ''],
     ['cameraAim', 'Camera aim', 0.5, 6, 0.1, ' m'],
     ['Game feel', null],

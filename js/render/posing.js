@@ -7,16 +7,32 @@ function angLerp(a, b, t) {
 function poseKid(k, p, t, dt) {
   const b = game.ball
   const sp = hyp(p.vx, p.vy),
-    amp = Math.min(1, sp / 6.5)
-  const ph = p.phase * 1.15,
+    amp0 = Math.min(1, sp / 6.5)
+  // eased stride size: starting, stopping and turning blend over ~0.2 s instead of snapping
+  k.ampS = lerp(k.ampS ?? amp0, amp0, 1 - Math.pow(0.003, dt))
+  const amp = k.ampS
+  // k.strideK: longer-legged meshes take longer, slower strides (set by players.js)
+  const ph = p.phase * 1.15 * (TUNE.strideRate || 1) * (k.strideK || 1),
     s = Math.sin(ph),
     c = Math.cos(ph)
-  let thL = -s * 1.0 * amp,
-    thR = s * 1.0 * amp
-  let knL = Math.max(0, Math.sin(ph - 1.2)) * 1.45 * amp + 0.08,
-    knR = Math.max(0, Math.sin(ph - 1.2 + Math.PI)) * 1.45 * amp + 0.08
-  let ftL = -0.2 * amp,
-    ftR = -0.2 * amp
+  // smooth bump, 1 at x = at, easing to 0 half a cycle away (no kinks, unlike a clipped sine)
+  const bump = (x, at, pw) => Math.pow(0.5 + 0.5 * Math.cos(x - at), pw)
+  // Leg cycle (left leg; the right is half a cycle on). Thigh forward is negative, furthest at
+  // ph = pi/2. The swing runs from ph = -pi/2 (leg back) to pi/2 (leg front): the knee folds
+  // early in the swing and stays nearly straight, with a little give, while the foot is down.
+  const leg = (q) => [
+    -Math.sin(q) * 0.9 * amp,
+    0.08 + amp * (1.35 * bump(q, -0.55, 2) + 0.22 * bump(q, 2.2, 3)),
+    amp * (0.55 * bump(q, -1.1, 2) - 0.3 * bump(q, 1.4, 2)), // toes point off the ground, heel strikes
+  ]
+  const lL = leg(ph),
+    lR = leg(ph + Math.PI)
+  let thL = lL[0],
+    thR = lR[0]
+  let knL = lL[1],
+    knR = lR[1]
+  let ftL = lL[2],
+    ftR = lR[2]
   let shL = s * 0.85 * amp,
     shR = -s * 0.85 * amp,
     elL = -0.35 - 0.95 * amp,
@@ -29,6 +45,8 @@ function poseKid(k, p, t, dt) {
     lift = Math.abs(c) * 0.06 * amp,
     headX = -0.12 * amp,
     rootY = 0
+  // the cycle's own leg values, to tell plain running apart from posed moves below
+  const gait0 = [thL, thR, knL, knR]
   let open = false,
     brow = 0,
     eyeS = 1,
@@ -193,20 +211,29 @@ function poseKid(k, p, t, dt) {
   }
   k.root.rotation.y = k.yaw
   k.root.position.set(p.x - L / 2, rootY + lift, p.y - W / 2)
+  // Posed moves (kicks, slides, dives, cheers) ease in softly. The run cycle must not: a soft filter
+  // on the stride flattens the knee's bend into a constant crouch. The cycle is already smooth (eased
+  // amplitude, bump curves), so while plainly running the limbs follow it closely.
+  const gait = p.state === 'run' && thL === gait0[0] && thR === gait0[1] && knL === gait0[2] && knR === gait0[3]
+  k.gaitW = lerp(k.gaitW ?? 1, gait ? 1 : 0, 1 - Math.pow(0.0005, dt))
   const sm = 1 - Math.pow(0.00002, dt),
+    smG = lerp(sm, 1 - Math.pow(1e-9, dt), k.gaitW),
     S = (o, v) => {
       o.rotation.x = lerp(o.rotation.x, v, sm)
+    },
+    G = (o, v) => {
+      o.rotation.x = lerp(o.rotation.x, v, smG)
     }
-  S(k.thL, thL)
-  S(k.thR, thR)
-  S(k.knL, knL)
-  S(k.knR, knR)
-  S(k.ftL, ftL)
-  S(k.ftR, ftR)
-  S(k.shL, shL)
-  S(k.shR, shR)
-  S(k.elL, elL)
-  S(k.elR, elR)
+  G(k.thL, thL)
+  G(k.thR, thR)
+  G(k.knL, knL)
+  G(k.knR, knR)
+  G(k.ftL, ftL)
+  G(k.ftR, ftR)
+  G(k.shL, shL)
+  G(k.shR, shR)
+  G(k.elL, elL)
+  G(k.elR, elR)
   S(k.head, headX)
   k.head.rotation.y = lerp(k.head.rotation.y, hy, 1 - Math.pow(0.002, dt))
   k.shL.rotation.z = lerp(k.shL.rotation.z, -zL, sm)

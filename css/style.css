@@ -610,3 +610,46 @@ canvas {
     max-width: 92vw;
   }
 }
+
+/* title + menu backdrop: the painted park panoramas (Bicycle Kicks assets), day or floodlit,
+   panning slowly across the wide picture; the live 3D scene takes over once a match starts */
+#backdrop {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+body.bd #backdrop {
+  opacity: 1;
+}
+#backdrop i {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  animation: bdPan 70s ease-in-out infinite alternate;
+  transition: opacity 1.6s ease;
+}
+#backdrop .day {
+  background-image: url(../assets/bicycle-kicks/backdrops/park.jpg);
+}
+#backdrop .lit {
+  background-image: url(../assets/bicycle-kicks/backdrops/floodlit.jpg);
+  opacity: 0;
+}
+body.bd-night #backdrop .lit {
+  opacity: 1;
+}
+@keyframes bdPan {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #backdrop i {
+    animation: none;
+  }
+}

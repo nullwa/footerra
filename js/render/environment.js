@@ -1086,6 +1086,78 @@ const roofTex = canvasTex(
     i++
   }
 }
+// hillside village behind the street: the Bicycle Kicks town mesh, baked with toon colours by tools/bake_town.py
+// (its own origin is that game's pitch; it is scaled up, lifted and pushed back so it climbs the hill behind our facades)
+const TOWN_DZ = -74,
+  TOWN_DY = 7,
+  TOWN_S = 1.25
+if (window.BK_TOWN) {
+  const T = window.BK_TOWN,
+    bin = (s) => {
+      const b = atob(s),
+        u = new Uint8Array(b.length)
+      for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i)
+      return u
+    }
+  const q = new Uint16Array(bin(T.pos).buffer),
+    pos = new Float32Array(q.length)
+  for (let i = 0; i < q.length; i += 3) {
+    pos[i] = (T.lo[0] + q[i] * T.sc[0]) * TOWN_S
+    pos[i + 1] = (T.lo[1] + q[i + 1] * T.sc[1]) * TOWN_S + TOWN_DY
+    pos[i + 2] = (T.lo[2] + q[i + 2] * T.sc[2]) * TOWN_S + TOWN_DZ
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  // baked colours are sRGB; three.js wants vertex colours linear
+  const c8 = bin(T.col),
+    lut = new Float32Array(256).map((_, i) => Math.pow(i / 255, 2.2))
+  const col = new Float32Array(c8.length)
+  for (let i = 0; i < c8.length; i++) col[i] = lut[c8[i]]
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  if (T.wall) g.setAttribute('wall', new THREE.BufferAttribute(new Float32Array(bin(T.wall)), 1))
+  else g.setAttribute('wall', new THREE.BufferAttribute(new Float32Array(c8.length / 3), 1))
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(bin(T.idx).buffer), 1))
+  g.computeVertexNormals() // shading is flat (derivatives), but shadow bias still reads the normal attribute
+  // scene fog (90-300 m) would wash the hillside out completely; it gets a lighter haze of its own instead,
+  // toward the same fog colour so it still follows day / dusk / night
+  const tm = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex, flatShading: true, fog: false })
+  // Walls get painted windows (the source mesh has none: the original game drew them in a shader too).
+  // By day they are shutters or dark glass; at night some glow, following the street's window light.
+  const TU = { uHaze: { value: scene.fog.color }, uWin: { value: 0 } }
+  tm.onBeforeCompile = (sh) => {
+    dappleHook(sh)
+    Object.assign(sh.uniforms, TU)
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'attribute float wall;\nvarying float vWall;\nvoid main() {\n  vWall = wall;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', `uniform vec3 uHaze;
+uniform float uWin;
+varying float vWall;
+float bandAA(float x, float lo, float hi) { float e = fwidth(x) * .8 + 1e-4; return smoothstep(lo - e, lo + e, x) * (1. - smoothstep(hi - e, hi + e, x)); }
+void main() {`)
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+  if (vWall > .5) {
+    vec3 gn = normalize(cross(dFdx(vDapW), dFdy(vDapW)));
+    vec2 f = abs(gn.x) > abs(gn.z) ? vDapW.zy : vDapW.xy;
+    vec2 cell = vec2(2.7, 3.4), id = floor(f / cell), uv = fract(f / cell);
+    float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+    float far = 1. - smoothstep(260., 480., length(vViewPosition));
+    float win = bandAA(uv.x, .32, .68) * bandAA(uv.y, .28, .8) * far * step(.12, h);
+    vec3 shut = h < .55 ? vec3(.36, .55, .42) : h < .85 ? vec3(.3, .46, .55) : vec3(.22, .16, .14);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * shut * .8, win);
+    float lit = step(.5, fract(h * 7.31)) * win;
+    gl_FragColor.rgb += vec3(1., .7, .36) * lit * uWin * .85;
+  }
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, .05 + .35 * smoothstep(120., 650., length(vViewPosition)));`
+      )
+  }
+  const town = new THREE.Mesh(g, tm)
+  town.frustumCulled = false
+  town.onBeforeRender = () => (TU.uWin.value = WINDOW_MATS.length ? WINDOW_MATS[0].emissiveIntensity : 0)
+  scene.add(town)
+}
 // distant hills
 for (let i = 0; i < 9; i++) {
   const h = mesh(new THREE.IcosahedronGeometry(1, 3), toon(i % 2 ? 0x8fb08a : 0x9cba92), false)

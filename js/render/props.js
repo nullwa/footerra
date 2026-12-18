@@ -31,7 +31,8 @@ const ballTex = canvasTex(512, 256, (g, w, h) => {
     g.stroke()
   }
 })
-const BR = 0.25
+// draw radius: 0.25 suits the chunky chibi kids, 0.17 the Bicycle Kicks kids, 0.15 the full-size players (TUNE.playerStyle)
+const BR = [0.25, 0.17, 0.15][TUNE.playerStyle ?? 2] || 0.15 // draw radius, sized to the players
 const ballM = ink(mesh(new THREE.SphereGeometry(BR, 28, 20), new THREE.MeshToonMaterial({ map: ballTex, gradientMap: gradTex })), 1.08)
 scene.add(ballM)
 const ballGlow = new THREE.Mesh(new THREE.SphereGeometry(BR * 1.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7ff7ea, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }))

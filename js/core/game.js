@@ -434,7 +434,7 @@ function humanControl(dt) {
   const h = game.human
   const { mx, my, pressed, released } = game.input
   const has = b.owner === h
-  const sp = P_SPEED * (h.dashT > 0 ? 1.55 : 1) * (has ? 0.93 : 1)
+  const sp = pSpeed() * (h.dashT > 0 ? 1.55 : 1) * (has ? 0.93 : 1)
   if (h.state === 'run') {
     h.dvx = mx * sp
     h.dvy = my * sp
@@ -491,6 +491,7 @@ function humanControl(dt) {
     }
   }
   if (pressed.has('dash') && h.dashCD <= 0 && h.state === 'run') {
+    Bus.emit('dash', { player: h, ball: has })
     h.dashT = 0.38
     h.dashCD = 1.3
     if (has) {
@@ -536,7 +537,7 @@ function goTo(p, tx, ty, spMul = 1) {
   const dx = tx - p.x,
     dy = ty - p.y,
     d = hyp(dx, dy)
-  const max = P_SPEED * prm.speed * spMul * (p.dashT > 0 ? 1.5 : 1)
+  const max = pSpeed() * prm.speed * spMul * (p.dashT > 0 ? 1.5 : 1)
   const s = d < 0.3 ? 0 : Math.min(max, d * 3)
   p.dvx = d ? (dx / d) * s : 0
   p.dvy = d ? (dy / d) * s : 0
@@ -577,7 +578,7 @@ function aiControl(p, dt) {
   // who chases?
   const chaser = chaserFor(t)
   if (!b.owner && chaser === p) {
-    const tg = predictBall(d2(p, b) / (P_SPEED * prm.speed))
+    const tg = predictBall(d2(p, b) / (pSpeed() * prm.speed))
     goTo(p, tg.x, tg.y, 1.05)
     return
   }
@@ -661,7 +662,7 @@ function chaserFor(t) {
   for (const p of game.players) {
     if (p.team !== t || p === game.human) continue
     if (p.role === 'gk' && !inBox(t, b)) continue
-    const tt = d2(p, predictBall(0.3)) / (P_SPEED * aiParams(p).speed) + (p.role === 'gk' ? 0.4 : 0)
+    const tt = d2(p, predictBall(0.3)) / (pSpeed() * aiParams(p).speed) + (p.role === 'gk' ? 0.4 : 0)
     if (tt < bt) {
       bt = tt
       best = p
@@ -933,6 +934,7 @@ function ballPhysics(dt) {
   if (b.z < 0) {
     b.z = 0
     if (b.vz < -2.5) {
+      if (!b.owner) Bus.emit('bounce', { v: -b.vz, x: b.x, y: b.y })
       b.vz = -b.vz * 0.5
       b.vx *= 0.88
       b.vy *= 0.88
@@ -1055,6 +1057,7 @@ function possession(dt) {
 }
 function take(p) {
   const b = game.ball
+  Bus.emit('trap', { player: p, speed: hyp(b.vx, b.vy) + Math.abs(b.vz), steal: !!b.last && b.last.team !== p.team })
   b.owner = p
   b.last = p
   b.shot = false
