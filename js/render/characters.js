@@ -15,6 +15,35 @@ function limbGeo(r1, r2, len, seg = 12) {
   g.translate(0, -len / 2, 0)
   return g
 }
+// anime cel shading for the kids: two hard tones, plus a warm rim of sunlight on the edge that faces the sun
+const CEL_GRAD = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 255, 255, 255, 255]), 2, 1)
+CEL_GRAD.minFilter = CEL_GRAD.magFilter = THREE.NearestFilter
+CEL_GRAD.needsUpdate = true
+function celHook(sh) {
+  dappleHook(sh)
+  const out = /#include <(output|opaque)_fragment>/
+  sh.fragmentShader = sh.fragmentShader.replace(
+    out,
+    `#if NUM_DIR_LIGHTS > 0
+    {
+      vec3 vd = normalize(vViewPosition);
+      float fr = 1. - max(dot(normal, vd), 0.);
+      float sunSide = max(dot(normal, directionalLights[0].direction), 0.);
+      outgoingLight += directionalLights[0].color * dappleLight(vDapW) * smoothstep(.62, .72, fr) * (.15 + .85 * sunSide) * .5;
+    }
+    #endif
+    $&`
+  )
+}
+const _cel = {}
+function cel(c, extra) {
+  const k = 'c' + c + (extra ? JSON.stringify(extra) : '')
+  if (_cel[k]) return _cel[k]
+  const m = new THREE.MeshToonMaterial(Object.assign({ color: c, gradientMap: CEL_GRAD }, extra || {}))
+  m.onBeforeCompile = celHook
+  m.customProgramCacheKey = () => 'cel'
+  return (_cel[k] = m)
+}
 const _kitTex = {}
 function kitTex(shirt, trim, num, gk) {
   const key = [shirt, trim, num, gk].join('|')
@@ -52,6 +81,7 @@ function kitTex(shirt, trim, num, gk) {
   }))
 }
 function makeKid(o) {
+  const toon = cel // kids use the anime cel ramp, not the painterly scenery ramp
   const lite = !!o.lite,
     R = srand(o.seed || 1),
     S = {}
@@ -69,7 +99,9 @@ function makeKid(o) {
     sole = toon(0xf4f1ea),
     hair = toon(o.hair),
     hairD = toon(new THREE.Color(o.hair).multiplyScalar(0.75).getHex())
-  const shirt = new THREE.MeshToonMaterial({ map: kitTex(o.shirt, o.trim, o.number, o.gk), gradientMap: gradTex })
+  const shirt = new THREE.MeshToonMaterial({ map: kitTex(o.shirt, o.trim, o.number, o.gk), gradientMap: CEL_GRAD })
+  shirt.onBeforeCompile = celHook
+  shirt.customProgramCacheKey = () => 'cel'
   const sleeveM = toon(o.shirt)
   const add = (par, geo, mat, x, y, z, f, along) => {
     const m = mesh(geo, mat)

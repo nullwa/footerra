@@ -71,13 +71,17 @@ const TUNE = {
   slowMoSec: 0.55, // bicycle-kick slow motion, real seconds
   slowMoScale: 0.3, // time scale during slow motion
   bikeForgive: 1.0, // 1 = GDD window (0.95–3.7 m high, 2.5 m reach); >1 widens it
+  goalSlowMo: 0.9, // real seconds of slow motion as the ball hits the net
+  replaySec: 4.6, // extra goal-freeze time for the slow-motion replay; 0 turns the replay off. Pass, shoot or dash skips it
   // light and atmosphere
-  sunMode: 'golden', // 'day' | 'golden' | 'dusk'
+  sunMode: 'golden', // 'day' | 'golden' | 'dusk' | 'night'
   sunAngle: 22, // sun elevation in degrees
   warmth: 1.0, // 0 = neutral grade, 1 = golden, 1.5 = very warm
   cloudDrift: 1.0, // cloud and cloud-shadow speed
   cloudShadow: 0.35, // strength of drifting cloud shadows on the grass
   grassDensity: 1.0, // 0–1 share of 3D grass tufts drawn
-  cameraAim: 1.8, // camera look-at height in metres: higher shows more sky and town, less near pitch
+  dapple: 1.0, // 0–1 strength of leaf shade and sun flecks under the trees
+  ink: 1.0, // 0–1 strength of the cel ink outlines
+  cameraAim: 2.9, // camera look-at height in metres: higher shows more sky and town, less near pitch
   cameraSide: 'near', // reserved for the Side toggle; only 'near' is built
 }

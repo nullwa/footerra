@@ -116,6 +116,6 @@ $('pauseB').onclick = () => togglePause()
 $('mute').onclick = toggleMute
 $('sunB').onclick = () => cycleLook()
 $('devB').onclick = () => DevDrawer.toggle()
-Bus.on('look', ({ mode }) => ($('sunB').textContent = { day: '☀', golden: '🌇', dusk: '🌙' }[mode]))
+Bus.on('look', ({ mode }) => ($('sunB').textContent = { day: '☀', golden: '🌇', dusk: '🌆', night: '🌙' }[mode]))
 if (isTouch) $('startTxt').textContent = 'TAP TO START'
 

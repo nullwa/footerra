@@ -315,6 +315,14 @@ function update(dt) {
   }
   if (game.state === 'goal') {
     game.freezeT -= dt
+    // any action button skips the rest of the celebration and replay
+    const pr = game.input.pressed
+    if (pr && (pr.has('shoot') || pr.has('pass') || pr.has('dash')) && game.freezeT > 0.5) {
+      game.freezeT = 0.5
+      Bus.emit('replaySkip', {})
+    }
+    if (pr) pr.clear()
+    if (game.input.released) game.input.released.clear()
     ballPhysics(dt)
     for (const p of game.players) {
       celebrate(p, dt)
@@ -1060,7 +1068,8 @@ function goal(team) {
   game.score[team]++
   Bus.emit('score', { score: game.score })
   game.state = 'goal'
-  game.freezeT = game.mode === 'practice' ? 1.6 : 2.6
+  game.freezeT = (game.mode === 'practice' ? 1.6 : 2.6) + Math.max(0, TUNE.replaySec)
+  game.slowT = TUNE.goalSlowMo // the ball hangs in the net for a beat
   game.kickoffTeam =
     game.mode === 'practice' ? 0
     : team === 0 ? 1

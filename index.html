@@ -6,115 +6,125 @@
     <title>Overhead! — 4v4 Park Football</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Kaushan+Script&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:ital,wght@0,700;1,800&family=Kaushan+Script&family=Patrick+Hand&display=swap" />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
+    <!-- hand-drawn edges: parchment and ink panels run through this wobble -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="roughS" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="3" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
     <canvas id="c"></canvas>
-        <canvas id="ov"></canvas>
-        <div id="nogl" class="hand" style="position: fixed; inset: 0; display: none; place-items: center; color: #fff; font-size: 20px; text-align: center; padding: 20px">
-          This game needs WebGL. Try another browser or turn on hardware acceleration.
-        </div>
+    <canvas id="ov"></canvas>
+    <div id="nogl" class="hand" style="position: fixed; inset: 0; display: none; place-items: center; color: #fff; font-size: 20px; text-align: center; padding: 20px">
+      This game needs WebGL. Try another browser or turn on hardware acceleration.
+    </div>
 
-        <div id="hud">
-          <div id="score" class="disp">
-            <div class="tile t0" id="s0">0</div>
-            <div class="tile t1" id="s1">0</div>
-            <div id="clock">1:30</div>
-          </div>
-          <div id="hint" class="hand">Arrows to move</div>
-          <div id="rot" class="hand" style="position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); background: rgba(20, 49, 61, 0.85); color: #fff; padding: 6px 14px; border-radius: 8px; font-size: 15px; display: none">
-            ↻ Turn your phone sideways for the best view
-          </div>
-          <div id="topbtns">
-            <span id="drillBtns" style="display: none; gap: 8px"
-              ><button class="ib disp" id="dr1" title="Cross drill">1</button><button class="ib disp" id="dr2" title="Bicycle drill">2</button><button class="ib" id="drR" title="Reset">↺</button></span
-            ><button class="ib" id="sunB" title="Light: day, golden hour, dusk (N)">🌇</button><button class="ib" id="mute" title="Sound (M)">🔊</button><button class="ib" id="devB" title="Dev drawer (`)">⚙</button><button class="ib" id="pauseB" title="Pause">❚❚</button>
-          </div>
-        </div>
+    <div id="hud">
+      <div id="score" class="disp">
+        <div class="tile t0" id="s0">0</div>
+        <div class="tile t1" id="s1">0</div>
+        <div id="clock">1:30</div>
+      </div>
+      <div id="hint" class="hand">Arrows to move</div>
+      <div id="rot" class="hand" style="position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); display: none">↻ Turn your phone sideways for the best view</div>
+      <div id="topbtns">
+        <span id="drillBtns" style="display: none; gap: 8px"
+          ><button class="ib disp" id="dr1" title="Cross drill">1</button><button class="ib disp" id="dr2" title="Bicycle drill">2</button><button class="ib" id="drR" title="Reset">↺</button></span
+        ><button class="ib" id="sunB" title="Light: day, golden hour, dusk, night (N)">🌇</button><button class="ib" id="mute" title="Sound (M)">🔊</button><button class="ib" id="devB" title="Dev drawer (`)">⚙</button
+        ><button class="ib" id="pauseB" title="Pause">❚❚</button>
+      </div>
+    </div>
 
-        <div id="touch">
-          <div id="stick"><div id="knob"></div></div>
-          <div id="btns">
-            <button class="tb disp" id="bShoot" data-k="shoot">SHOOT</button>
-            <button class="tb disp" id="bPass" data-k="pass">PASS</button>
-            <button class="tb disp" id="bLob" data-k="lob">LOB</button>
-            <button class="tb disp" id="bThru" data-k="thru">SLIDE</button>
-            <button class="tb disp" id="bDash" data-k="dash">DASH</button>
-          </div>
-        </div>
+    <div id="touch">
+      <div id="stick"><div id="knob"></div></div>
+      <div id="btns">
+        <button class="tb disp" id="bShoot" data-k="shoot">SHOOT</button>
+        <button class="tb disp" id="bPass" data-k="pass">PASS</button>
+        <button class="tb disp" id="bLob" data-k="lob">LOB</button>
+        <button class="tb disp" id="bThru" data-k="thru">SLIDE</button>
+        <button class="tb disp" id="bDash" data-k="dash">DASH</button>
+      </div>
+    </div>
 
-        <div id="title" class="scr show">
-          <h1 class="disp">OVER<span>HEAD!</span></h1>
-          <div class="sub disp" id="startTxt">PRESS ENTER TO START</div>
-        </div>
+    <div id="title" class="scr show">
+      <h1 class="disp">OVER<span>HEAD!</span></h1>
+      <div class="sub disp" id="startTxt">PRESS ENTER TO START</div>
+    </div>
 
-        <div id="menu" class="scr">
-          <div class="card hand">
-            <h2 class="disp">LET'S PLAY</h2>
-            <div class="lead">After-school football in the park</div>
-            <button class="opt sel" data-m="quick">
-              <span class="st">▶</span><span><b class="disp">QUICK PLAY</b><small>A 90-second match against the AI.</small></span>
-            </button>
-            <button class="opt" data-m="practice">
-              <span class="st">◎</span><span><b class="disp">FREE PRACTICE</b><small>No clock. Drills on 1 and 2, R to reset.</small></span>
-            </button>
-            <button class="opt" data-m="diff">
-              <span class="st" id="diffStars">★★</span
-              ><span
-                ><b class="disp">‹ <span id="diffName">AFTER-SCHOOL DERBY</span> ›</b><small id="diffDesc">Quicker passing, some pressure.</small></span
-              >
-            </button>
-            <button class="opt" data-m="size">
-              <span class="st">◆</span
-              ><span
-                ><b class="disp">‹ <span id="sizeName">4 V 4</span> ›</b><small>Team size</small></span
-              >
-            </button>
-            <div class="row"><button class="lnk disp" id="toControls">CONTROLS</button><button class="lnk disp" id="toTitle">BACK</button></div>
-          </div>
-        </div>
+    <div id="menu" class="scr">
+      <div class="card hand">
+        <h2 class="disp">LET'S PLAY</h2>
+        <div class="lead">After-school football in the park</div>
+        <button class="opt sel" data-m="quick">
+          <span class="st">▶</span><span><b class="disp">QUICK PLAY</b><small>A 90-second match against the AI.</small></span>
+        </button>
+        <button class="opt" data-m="practice">
+          <span class="st">◎</span><span><b class="disp">FREE PRACTICE</b><small>No clock. Drills on 1 and 2, R to reset.</small></span>
+        </button>
+        <button class="opt" data-m="diff">
+          <span class="st" id="diffStars">★★</span
+          ><span
+            ><b class="disp">‹ <span id="diffName">AFTER-SCHOOL DERBY</span> ›</b><small id="diffDesc">Quicker passing, some pressure.</small></span
+          >
+        </button>
+        <button class="opt" data-m="size">
+          <span class="st">◆</span
+          ><span
+            ><b class="disp">‹ <span id="sizeName">4 V 4</span> ›</b><small>Team size</small></span
+          >
+        </button>
+        <div class="row"><button class="lnk disp" id="toControls">CONTROLS</button><button class="lnk disp" id="toTitle">BACK</button></div>
+      </div>
+    </div>
 
-        <div id="controls" class="scr">
-          <div class="card hand">
-            <h2 class="disp">CONTROLS</h2>
-            <div class="lead">Keyboard (touch buttons appear on phones)</div>
-            <div class="keys">
-              <span class="k">ARROWS</span><span>Move</span> <span class="k">S</span><span>Pass · defending: switch player</span> <span class="k">D</span><span>Hold to charge, release on gold · defending: poke tackle</span>
-              <span class="k">W</span><span>Through ball · defending: slide tackle</span> <span class="k">A</span><span>Lob or cross · defending: call a teammate to press</span> <span class="k">SPACE</span><span>Dash</span>
-              <span class="k">ESC · M · N</span><span>Pause · sound · light mode</span> <span class="k">`</span><span>Dev drawer</span> <span class="k">1 · 2 · R</span><span>Practice: cross drill · bicycle drill · reset</span>
-            </div>
-            <div style="font-size: 17px">★ <b>Bicycle kick:</b> when the ball is chest to head high near you, a cyan ring appears. Press <b>D</b>.</div>
-            <div class="row"><span></span><button class="lnk disp" id="ctlBack">DONE</button></div>
-          </div>
+    <div id="controls" class="scr">
+      <div class="card hand">
+        <h2 class="disp">CONTROLS</h2>
+        <div class="lead">Keyboard (touch buttons appear on phones)</div>
+        <div class="keys">
+          <span class="k">ARROWS</span><span>Move</span> <span class="k">S</span><span>Pass · defending: switch player</span> <span class="k">D</span><span>Hold to charge, release on gold · defending: poke tackle</span>
+          <span class="k">W</span><span>Through ball · defending: slide tackle</span> <span class="k">A</span><span>Lob or cross · defending: call a teammate to press</span> <span class="k">SPACE</span><span>Dash</span>
+          <span class="k">ESC · M · N</span><span>Pause · sound · light mode</span> <span class="k">`</span><span>Dev drawer</span> <span class="k">1 · 2 · R</span><span>Practice: cross drill · bicycle drill · reset</span>
         </div>
+        <div style="font-size: 17px">★ <b>Bicycle kick:</b> when the ball is chest to head high near you, a cyan ring appears. Press <b>D</b>.</div>
+        <div class="row"><span></span><button class="lnk disp" id="ctlBack">DONE</button></div>
+      </div>
+    </div>
 
-        <div id="pause" class="scr">
-          <div class="card hand">
-            <h2 class="disp">PAUSED</h2>
-            <div class="lead">Catch your breath.</div>
-            <button class="opt sel" id="resume">
-              <span class="st">▶</span><span><b class="disp">RESUME</b></span>
-            </button>
-            <button class="opt" id="quit">
-              <span class="st">⟲</span><span><b class="disp">QUIT TO MENU</b></span>
-            </button>
-          </div>
-        </div>
+    <div id="pause" class="scr">
+      <div class="card hand">
+        <h2 class="disp">PAUSED</h2>
+        <div class="lead">Catch your breath.</div>
+        <button class="opt sel" id="resume">
+          <span class="st">▶</span><span><b class="disp">RESUME</b></span>
+        </button>
+        <button class="opt" id="quit">
+          <span class="st">⟲</span><span><b class="disp">QUIT TO MENU</b></span>
+        </button>
+      </div>
+    </div>
 
-        <div id="end" class="scr">
-          <div class="card hand">
-            <h2 class="disp" id="endT">FULL TIME</h2>
-            <div class="lead" id="endLead"></div>
-            <div id="endScore" class="disp"></div>
-            <button class="opt sel" id="again">
-              <span class="st">▶</span><span><b class="disp">PLAY AGAIN</b></span>
-            </button>
-            <button class="opt" id="toMenu">
-              <span class="st">☰</span><span><b class="disp">MENU</b></span>
-            </button>
-          </div>
-        </div>
+    <div id="end" class="scr">
+      <div class="card hand">
+        <h2 class="disp" id="endT">FULL TIME</h2>
+        <div class="lead" id="endLead"></div>
+        <div id="endScore" class="disp"></div>
+        <button class="opt sel" id="again">
+          <span class="st">▶</span><span><b class="disp">PLAY AGAIN</b></span>
+        </button>
+        <button class="opt" id="toMenu">
+          <span class="st">☰</span><span><b class="disp">MENU</b></span>
+        </button>
+      </div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
     <script>
@@ -123,12 +133,16 @@
     <!-- core (no rendering) → presentation → UI → loop. Classic scripts so the game runs straight from file:// -->
     <script src="js/core/config.js"></script>
     <script src="js/render/post.js"></script>
+    <!-- Quaternius Stylized Nature MegaKit, baked by tools/bake_megakit.py; delete these two lines to fall back to procedural trees -->
+    <script src="js/render/megakit-data.js"></script>
+    <script src="js/render/megakit.js"></script>
     <script src="js/render/environment.js"></script>
     <script src="js/render/characters.js"></script>
     <script src="js/render/props.js"></script>
     <script src="js/render/posing.js"></script>
     <script src="js/render/look.js"></script>
     <script src="js/render/render.js"></script>
+    <script src="js/render/vfx.js"></script>
     <script src="js/render/rive-adapter.js"></script>
     <script src="js/audio.js"></script>
     <script src="js/input.js"></script>

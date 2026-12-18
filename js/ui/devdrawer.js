@@ -20,11 +20,15 @@ const DevDrawer = (() => {
     ['cloudDrift', 'Cloud drift', 0, 4, 0.1, '×'],
     ['cloudShadow', 'Cloud shadows', 0, 0.8, 0.05, ''],
     ['grassDensity', 'Grass density', 0, 1, 0.05, ''],
+    ['dapple', 'Leaf dapple', 0, 1, 0.05, ''],
+    ['ink', 'Ink outlines', 0, 1, 0.05, ''],
     ['cameraAim', 'Camera aim', 0.5, 6, 0.1, ' m'],
     ['Game feel', null],
     ['hitStopMs', 'Hit-stop', 0, 140, 5, ' ms'],
     ['slowMoSec', 'Bicycle slow-mo', 0, 1.5, 0.05, ' s'],
     ['slowMoScale', 'Slow-mo speed', 0.1, 1, 0.05, '×'],
+    ['goalSlowMo', 'Goal slow-mo', 0, 2, 0.05, ' s'],
+    ['replaySec', 'Goal replay', 0, 7, 0.1, ' s'],
     ['bikeForgive', 'Bicycle window', 0.7, 1.6, 0.05, '×'],
   ]
   let el = null

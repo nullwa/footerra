@@ -36,6 +36,93 @@ function ink(m, f = 1.08, along = 0.35) {
   return m
 }
 
+// --- dappled light: a leaf-shade cookie on the sun, for every toon material ---
+// uShade is a top-down map of where tree canopies throw shade (built by buildShade from TREES and the sun angle);
+// inside it, sun flecks drift through the leaves. Anything lit (grass, kids, ball, walls) walks in and out of it.
+const FLECK = (() => {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 55; i++) {
+    const x = Math.random() * 256,
+      y = Math.random() * 256,
+      r = 3 + Math.random() * 9,
+      sq = 0.55 + Math.random() * 0.45,
+      a = Math.random() * 6.3
+    for (const ox of [-256, 0, 256])
+      for (const oy of [-256, 0, 256]) {
+        if (x + ox < -30 || x + ox > 286 || y + oy < -30 || y + oy > 286) continue
+        const rg = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r)
+        rg.addColorStop(0, 'rgba(255,255,255,1)')
+        rg.addColorStop(0.62, 'rgba(255,255,255,.95)')
+        rg.addColorStop(1, 'rgba(255,255,255,0)')
+        g.save()
+        g.translate(x + ox, y + oy)
+        g.rotate(a)
+        g.scale(1, sq)
+        g.translate(-x - ox, -y - oy)
+        g.fillStyle = rg
+        g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2)
+        g.restore()
+      }
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+})()
+const SHADE_CV = document.createElement('canvas')
+SHADE_CV.width = 512
+SHADE_CV.height = 256
+const SHADE_TEX = new THREE.CanvasTexture(SHADE_CV)
+SHADE_TEX.flipY = false // canvas row 0 is the far (−z) edge of the map
+// no mipmaps: at grazing angles a blurred mip would smear faint shade over the whole far pitch, with a hard line where the level changes
+SHADE_TEX.generateMipmaps = false
+SHADE_TEX.minFilter = THREE.LinearFilter
+const DAPPLE = {
+  uShade: { value: SHADE_TEX },
+  uShadeMap: { value: new THREE.Vector4(-150, -95, 300, 150) }, // x0, z0, width, depth in metres
+  uSunL: { value: new THREE.Vector3(0.5, 0.6, 0.6).normalize() },
+  uFleck: { value: FLECK },
+  uDapT: { value: 0 },
+  uDapple: { value: 1 },
+}
+const DAPPLE_GLSL = `
+uniform sampler2D uShade, uFleck; uniform vec4 uShadeMap; uniform vec3 uSunL; uniform float uDapT, uDapple;
+varying vec3 vDapW;
+float dappleLight(vec3 wp){
+  vec2 gp = wp.xz - uSunL.xz / max(uSunL.y, .06) * wp.y;   // slide along the sun ray down to the ground
+  float sh = texture2D(uShade, (gp - uShadeMap.xy) / uShadeMap.zw).r * uDapple;
+  if (sh < .002) return 1.;
+  vec2 sw = vec2(sin(uDapT * .9 + gp.y * .15), cos(uDapT * .7 + gp.x * .13)) * .045;
+  float f = max(texture2D(uFleck, gp / 3.3 + sw).r, texture2D(uFleck, gp / 5.1 - sw * 1.4 + .37).r * .85);
+  // far away the flecks are sub-pixel: blend to their average brightness instead of letting mips darken them
+  float fl = mix(smoothstep(.45, .75, f), .42, smoothstep(28., 60., distance(cameraPosition, wp)));
+  return mix(1., mix(.2, 1.1, fl), sh);
+}
+`
+function dappleHook(sh) {
+  Object.assign(sh.uniforms, DAPPLE)
+  sh.vertexShader = 'varying vec3 vDapW;\n' + sh.vertexShader.replace(
+    '#include <worldpos_vertex>',
+    `#include <worldpos_vertex>
+  vec4 dapW = vec4(transformed, 1.);
+  #ifdef USE_INSTANCING
+    dapW = instanceMatrix * dapW;
+  #endif
+  vDapW = (modelMatrix * dapW).xyz;`
+  )
+  const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\([^;]*\);/, '$&\n\t\tdirectLight.color *= dappleLight(vDapW);')
+  sh.fragmentShader = DAPPLE_GLSL + sh.fragmentShader.replace('#include <lights_fragment_begin>', lights)
+}
+THREE.MeshToonMaterial.prototype.onBeforeCompile = dappleHook
+// where the sun is, as a unit vector toward it; matches placeCamera's sun placement
+function sunVec(out = new THREE.Vector3()) {
+  const el = (clamp(TUNE.sunAngle, 3, 80) * Math.PI) / 180
+  return out.set(36 * Math.cos(el) * 1.2, 43.3 * Math.sin(el) * 1.2 + 1, 24 * Math.cos(el) * 1.2 + 2).normalize()
+}
+
 // --- lights: golden afternoon ---
 const hemi = new THREE.HemisphereLight(0xc4dcff, 0x8a7a44, 0.5)
 scene.add(hemi)
@@ -63,75 +150,150 @@ const sky = new THREE.Mesh(
       low: { value: new THREE.Color(0xffd7a8) },
       bot: { value: new THREE.Color(0xffc48e) },
       sunDir: { value: new THREE.Vector3(0.6, 0.16, -0.78).normalize() },
+      glow: { value: new THREE.Color(1, 0.78, 0.5) },
     },
     vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:
-      'uniform vec3 top,mid,low,bot,sunDir; varying vec3 vP; void main(){ float h=vP.y; vec3 c = h>0.18 ? mix(mid,top,smoothstep(.18,.65,h)) : h>0.03 ? mix(low,mid,smoothstep(.03,.18,h)) : mix(bot,low,smoothstep(-.03,.03,h)); float s=max(dot(vP,sunDir),0.); c+=vec3(1.,.78,.5)*(pow(s,60.)*.9+pow(s,8.)*.32+pow(s,2.)*.08); gl_FragColor=vec4(c,1.); }',
+      'uniform vec3 top,mid,low,bot,sunDir,glow; varying vec3 vP; void main(){ float h=vP.y; vec3 c = h>0.07 ? mix(mid,top,smoothstep(.07,.32,h)) : h>0.005 ? mix(low,mid,smoothstep(.005,.07,h)) : mix(bot,low,smoothstep(-.03,.005,h)); float s=max(dot(vP,sunDir),0.); c+=glow*(pow(s,60.)*.9+pow(s,8.)*.32+pow(s,2.)*.08); gl_FragColor=vec4(c,1.); }',
   })
 )
 scene.add(sky)
-// painted cumulus: flat-bottomed heaps, lavender bases, cream sun-side highlights. Billboards, so they cost almost nothing.
-function cumulusTex(seed) {
+// painted cumulus, Ghibli-style: tall towers of billows with crisp edges, cel-banded (cream sunlit crowns, white body,
+// lavender crevices and flat lavender bases). Each billow is painted bottom-up, so upper heaps overlap lower ones and the
+// shadow side of one leaves a crevice on the next. Billboards, so they cost almost nothing.
+function cumulusTex(seed, tower = 1) {
   const R = prng(seed),
     r = (a, b) => a + R() * (b - a)
-  return canvasTex(512, 384, (g, w, h) => {
-    const base = h * 0.8,
-      blobs = []
-    for (let k = 0; k < 9; k++) {
-      const rr = r(34, 60)
-      blobs.push([w * (0.14 + (k / 8) * 0.72) + r(-14, 14), base - rr * r(0.35, 0.7), rr])
+  return canvasTex(512, 512, (g, w, h) => {
+    const base = h * 0.9,
+      bl = []
+    // wide base row
+    for (let k = 0; k < 8; k++) {
+      const rr = r(30, 52)
+      bl.push([w * (0.12 + (k / 7) * 0.76) + r(-10, 10), base - rr * r(0.45, 0.7), rr])
     }
-    for (let k = 0; k < 16; k++) {
-      const c = (R() + R() + R()) / 3,
-        rr = r(44, 92) * (1 - Math.abs(c - 0.5) * 1.2)
-      blobs.push([w * (0.18 + c * 0.64), base - rr * 0.6 - r(20, 150) * (1 - Math.abs(c - 0.5) * 1.6), rr])
+    // the tower: heaps get smaller and lean toward the sun as they climb
+    let cx = w * r(0.42, 0.55),
+      cy = base - 60,
+      rad = r(70, 86)
+    const top = h * (0.92 - 0.7 * tower)
+    while (cy > top + rad * 0.5) {
+      for (let k = 0; k < 3; k++) bl.push([cx + r(-rad, rad) * 0.9, cy + r(-rad, rad) * 0.25, rad * r(0.62, 0.92)])
+      cy -= rad * r(0.55, 0.75)
+      cx += r(-12, 22)
+      rad *= r(0.84, 0.95)
     }
+    // shoulders
+    for (let k = 0; k < 7; k++) {
+      const s2 = R() < 0.5 ? -1 : 1
+      bl.push([w / 2 + s2 * r(60, 170), base - r(50, 150) * tower - 20, r(34, 60)])
+    }
+    bl.sort((a, b) => b[1] - a[1]) // bottom first
     const m = document.createElement('canvas')
     m.width = w
     m.height = h
     const x = m.getContext('2d')
-    x.fillStyle = '#f2ebe8'
-    for (const [bx, by, br] of blobs) {
-      x.beginPath()
-      x.arc(bx, by, br, 0, 7)
-      x.fill()
-    }
-    x.clearRect(0, base, w, h - base)
-    x.globalCompositeOperation = 'source-atop'
-    const sh = x.createLinearGradient(0, base - h * 0.42, 0, base)
-    sh.addColorStop(0, 'rgba(160,166,204,0)')
-    sh.addColorStop(1, 'rgba(150,152,196,.85)')
-    x.fillStyle = sh
-    x.fillRect(0, 0, w, h)
-    // lit tops toward the sun (upper right), painted in two warm layers
-    for (const [col, k, a] of [
-      ['255,246,228', 0.72, 0.95],
-      ['255,226,186', 0.42, 0.75],
-    ])
-      for (const [bx, by, br] of blobs) {
-        x.fillStyle = `rgba(${col},${a})`
+    const SH = '#8f96c9',
+      MID = '#eceaf2',
+      LIT = '#fff6e2',
+      HOT = '#ffe7bf'
+    for (const [col, k, ox, oy] of [
+      [SH, 1, 0, 0],
+      [MID, 0.9, 0.08, -0.1],
+      [LIT, 0.72, 0.18, -0.22],
+      [HOT, 0.42, 0.32, -0.42],
+    ]) {
+      x.fillStyle = col
+      for (const [bx, by, br] of bl) {
+        // only the upper billows of the tower catch the hottest light
+        if (col === HOT && by > base - 90) continue
         x.beginPath()
-        x.arc(bx + br * (1 - k) * 0.55, by - br * (1 - k) * 0.6, br * k, 0, 7)
+        x.arc(bx + br * ox, by + br * oy, br * k, 0, 7)
         x.fill()
       }
-    g.filter = 'blur(1.5px)'
+    }
+    x.globalCompositeOperation = 'source-over'
+    x.clearRect(0, base, w, h - base)
+    // cool flat underside and a lavender wash low down
+    x.globalCompositeOperation = 'source-atop'
+    const u = x.createLinearGradient(0, base - h * 0.3, 0, base)
+    u.addColorStop(0, 'rgba(150,152,200,0)')
+    u.addColorStop(1, 'rgba(140,142,196,.75)')
+    x.fillStyle = u
+    x.fillRect(0, 0, w, h)
+    x.fillStyle = 'rgba(130,134,190,.5)'
+    x.fillRect(0, base - 7, w, 7)
+    x.globalCompositeOperation = 'source-over'
+    g.filter = 'blur(.7px)'
     g.drawImage(m, 0, 0)
     g.filter = 'none'
   })
 }
-const CLOUD_TEX = [cumulusTex(11), cumulusTex(23), cumulusTex(37), cumulusTex(53)]
+const CLOUD_TEX = [cumulusTex(11, 1), cumulusTex(23, 0.75), cumulusTex(37, 1), cumulusTex(53, 0.5), cumulusTex(71, 0.85)]
 const clouds = new THREE.Group()
 scene.add(clouds)
 {
-  // low on the horizon so the broadcast camera sees them rising above the town
-  for (let i = 0; i < 26; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: CLOUD_TEX[i % 4], fog: false, depthWrite: false, transparent: true }))
-    const w = rnd(130, 300)
-    sp.scale.set(w, w * 0.75, 1)
-    sp.position.set(rnd(-520, 520), rnd(22, 44) + w * 0.24, rnd(-430, -520))
+  // big towers sit just above the town, so the broadcast camera sees them billowing up out of frame
+  // spaced out along the horizon so blue sky shows between the towers (the camera sees roughly ±260 m at that distance)
+  for (let i = 0; i < 14; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: CLOUD_TEX[i % 5], fog: false, depthWrite: false, transparent: true, toneMapped: false }))
+    const far = i >= 9,
+      w = far ? rnd(110, 160) : rnd(150, 240)
+    sp.scale.set(w, w, 1)
+    const x = far ? -700 + (i - 9) * 300 + 150 + rnd(-40, 40) : -800 + i * 190 + rnd(-30, 30)
+    sp.position.set(x, w * 0.4 + (far ? rnd(28, 40) : rnd(6, 14)), far ? rnd(-570, -600) : rnd(-450, -490))
+    sp.userData = { w, ph: rnd(6) }
+    sp.renderOrder = far ? -2 : -1
     clouds.add(sp)
   }
 }
+
+// --- night sky: stars and a painted moon (faded in by the night look) ---
+const STARS = (() => {
+  const n = 900,
+    pos = new Float32Array(n * 3),
+    col = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2,
+      y = 0.04 + Math.pow(Math.random(), 0.7) * 0.96,
+      r = Math.sqrt(1 - y * y)
+    pos.set([Math.cos(a) * r * 560, y * 560, Math.sin(a) * r * 560], i * 3)
+    const k = 0.45 + Math.random() * 0.55,
+      tint = Math.random()
+    col.set([k * (tint < 0.2 ? 1 : 0.9), k * 0.95, k * (tint > 0.8 ? 1 : 0.88)], i * 3)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false, toneMapped: false }))
+  p.renderOrder = -3
+  scene.add(p)
+  return p
+})()
+const MOON = (() => {
+  const t = canvasTex(256, 256, (g) => {
+    const halo = g.createRadialGradient(128, 128, 30, 128, 128, 128)
+    halo.addColorStop(0, 'rgba(255,248,220,.55)')
+    halo.addColorStop(1, 'rgba(255,248,220,0)')
+    g.fillStyle = halo
+    g.fillRect(0, 0, 256, 256)
+    g.fillStyle = '#fbf3d6'
+    g.beginPath()
+    g.arc(128, 128, 44, 0, 7)
+    g.fill()
+    g.fillStyle = 'rgba(200,190,160,.45)'
+    for (const [x, y, r] of [[112, 116, 9], [140, 140, 12], [132, 106, 6], [110, 146, 5]]) {
+      g.beginPath()
+      g.arc(x, y, r, 0, 7)
+      g.fill()
+    }
+  })
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0, fog: false, depthWrite: false, toneMapped: false }))
+  s.scale.set(90, 90, 1)
+  s.renderOrder = -2
+  scene.add(s)
+  return s
+})()
 
 // --- ground & pitch: painterly golden-hour grass (all procedural, tileable where it repeats) ---
 function prng(a) {
@@ -207,7 +369,7 @@ const sstep = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 // grass palette: warm sage, never lime
-const GRASS = { base: [90, 136, 60], cool: [40, 84, 60], warm: [162, 168, 84], dirt: [200, 170, 120], soil: [156, 122, 84] }
+const GRASS = { base: [76, 134, 62], cool: [34, 82, 70], warm: [150, 170, 78], dirt: [200, 170, 120], soil: [156, 122, 84] }
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 // a short tapered blade stroke; wraps across the edges when tile size is given
 function blades(g, w, h, n, opts) {
@@ -300,25 +462,33 @@ const MACRO = canvasTex(
   },
   true
 )
+// cloud shadows threshold this noise hard, so they read it without mipmaps: at grazing angles a blurrier mip level
+// would shift the threshold and cut a straight line across the far pitch where the level changes
+const MACRO_NM = MACRO.clone()
+MACRO_NM.generateMipmaps = false
+MACRO_NM.minFilter = THREE.LinearFilter
+MACRO_NM.needsUpdate = true
 // drifting cloud shadows, shared by every grass surface (time and strength are driven by the renderer / TUNE)
 const CLOUD_U = { uTime: { value: 0 }, uCloudShadow: { value: 0.35 } }
 // map = [metres per vUv x, metres per vUv y, x offset, z offset] so pitch and park agree on where a shadow falls
 function grassDetail(mat, sx, sy, amt, macroScale, map) {
   mat.onBeforeCompile = (sh) => {
+    dappleHook(sh)
     sh.uniforms.uDetail = { value: DETAIL }
     sh.uniforms.uMacro = { value: MACRO }
+    sh.uniforms.uCloudMap = { value: MACRO_NM }
     sh.uniforms.uTime = CLOUD_U.uTime
     sh.uniforms.uCloudShadow = CLOUD_U.uCloudShadow
     sh.uniforms.uMap = { value: new THREE.Vector4(...map) }
     sh.fragmentShader =
-      'uniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform float uTime, uCloudShadow;\nuniform vec4 uMap;\n' +
+      'uniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform sampler2D uCloudMap;\nuniform float uTime, uCloudShadow;\nuniform vec4 uMap;\n' +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         diffuseColor.rgb *= mix(vec3(1.), texture2D(uDetail, vUv * vec2(${sx.toFixed(3)}, ${sy.toFixed(3)})).rgb * 2., ${amt.toFixed(2)});
         ${macroScale ? `diffuseColor.rgb *= mix(vec3(1.), texture2D(uMacro, vUv * ${macroScale.toFixed(4)}).rgb * 2., .85);` : ''}
       vec2 wpos = vUv * uMap.xy + uMap.zw;
-      float cl = texture2D(uMacro, wpos / 95. + vec2(uTime * .011, uTime * .004)).g;
+      float cl = texture2D(uCloudMap, wpos / 95. + vec2(uTime * .011, uTime * .004)).g;
       float cs = smoothstep(.5, .6, cl) * uCloudShadow;
       diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .74, .9), cs);`
       )
@@ -343,7 +513,7 @@ const groundTex = canvasTex(
   true
 )
 groundTex.repeat.set(1200 / GT, 1200 / GT)
-const ground = mesh(new THREE.PlaneGeometry(1200, 1200), grassDetail(new THREE.MeshToonMaterial({ map: groundTex, gradientMap: gradTex }), GT / 1.5, GT / 1.5, 0.35, GT / 90, [GT, GT, -600, -600]), false, true)
+const ground = mesh(new THREE.PlaneGeometry(1200, 1200, 24, 24), grassDetail(new THREE.MeshToonMaterial({ map: groundTex, gradientMap: gradTex }), GT / 1.5, GT / 1.5, 0.35, GT / 90, [GT, GT, -600, -600]), false, true)
 ground.rotation.x = -Math.PI / 2
 ground.position.y = -0.02
 scene.add(ground)
@@ -491,7 +661,7 @@ const pitchTex = canvasTex((L + PM * 2) * PX, (W + PM * 2) * PX, (g, w, h) => {
     g.fillRect(rx, ry, rw, rh)
   }
 })
-const pitch = mesh(new THREE.PlaneGeometry(L + PM * 2, W + PM * 2), grassDetail(new THREE.MeshToonMaterial({ map: pitchTex, gradientMap: gradTex }), (L + PM * 2) / 1.5, (W + PM * 2) / 1.5, 0.4, 0, [L + PM * 2, W + PM * 2, -PM, -PM]), false, true)
+const pitch = mesh(new THREE.PlaneGeometry(L + PM * 2, W + PM * 2, 19, 13), grassDetail(new THREE.MeshToonMaterial({ map: pitchTex, gradientMap: gradTex }), (L + PM * 2) / 1.5, (W + PM * 2) / 1.5, 0.4, 0, [L + PM * 2, W + PM * 2, -PM, -PM]), false, true)
 pitch.rotation.x = -Math.PI / 2
 scene.add(pitch)
 
@@ -514,6 +684,7 @@ const GRASS_IMS = []
   const N = 4200
   const gmat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradTex, side: THREE.DoubleSide })
   gmat.onBeforeCompile = (sh) => {
+    dappleHook(sh)
     sh.uniforms.uTime = WIND
     sh.vertexShader =
       'uniform float uTime;\n' +
@@ -690,8 +861,9 @@ const SHUT = ['#2f8a74', '#3b7fa8', '#2f8a74', '#5a8f46']
 function facadeTex(w, h, col, shut, shop) {
   const S = 40,
     cw = Math.round(w * S),
-    ch = Math.round(h * S)
-  return canvasTex(cw, ch, (g) => {
+    ch = Math.round(h * S),
+    lit = [] // window rects, for the night glow map
+  const tex = canvasTex(cw, ch, (g) => {
     const gr = g.createLinearGradient(0, 0, 0, ch)
     gr.addColorStop(0, col)
     gr.addColorStop(1, shade(col, -0.12))
@@ -732,6 +904,7 @@ function facadeTex(w, h, col, shut, shop) {
         }
         g.fillStyle = '#3a4f57'
         g.fillRect(x - ww / 2, y, ww, wh)
+        lit.push([x - ww / 2, y, ww, wh])
         g.fillStyle = 'rgba(255,240,210,.35)'
         g.fillRect(x - ww / 2 + 4, y + 4, ww * 0.4, wh * 0.45)
         g.fillStyle = '#f6eee0'
@@ -802,7 +975,27 @@ function facadeTex(w, h, col, shut, shop) {
     g.fillStyle = sunWash
     g.fillRect(0, 0, cw, ch)
   })
+  // night: about half the windows glow warm, a few shop fronts too
+  tex.userData.glow = canvasTex(cw, ch, (g) => {
+    g.fillStyle = '#000'
+    g.fillRect(0, 0, cw, ch)
+    for (const [x, y, ww, wh] of lit) {
+      if (Math.random() < 0.45) continue
+      const rg = g.createLinearGradient(0, y, 0, y + wh)
+      const warm = Math.random() < 0.7
+      rg.addColorStop(0, warm ? '#ffcf7a' : '#ffe9b8')
+      rg.addColorStop(1, warm ? '#e8903c' : '#f0c070')
+      g.fillStyle = rg
+      g.fillRect(x + 3, y + 3, ww - 6, wh - 6)
+    }
+    if (shop) {
+      g.fillStyle = '#ffc874'
+      g.fillRect(cw * 0.12, ch - 3.2 * S + 0.6 * S, cw * 0.5, 2.1 * S)
+    }
+  })
+  return tex
 }
+const WINDOW_MATS = []
 function shade(hex, a) {
   const n = parseInt(hex.slice(1), 16)
   let r = n >> 16,
@@ -842,9 +1035,11 @@ const roofTex = canvasTex(
       z = -W / 2 - 48 - rnd(0, 8),
       col = PLASTER[i % PLASTER.length]
     const shop = Math.random() < 0.35
-    const front = new THREE.MeshToonMaterial({ map: facadeTex(w, h, col, SHUT[i % 4], shop), gradientMap: gradTex }),
+    const ft = facadeTex(w, h, col, SHUT[i % 4], shop)
+    const front = new THREE.MeshToonMaterial({ map: ft, gradientMap: gradTex, emissive: 0xffffff, emissiveMap: ft.userData.glow, emissiveIntensity: 0 }),
       side = toon(new THREE.Color(col).getHex())
     const b = mesh(new THREE.BoxGeometry(w, h, dpt), [side, side, side, side, front, side], false, false)
+    WINDOW_MATS.push(front)
     b.position.set(x + w / 2 - L / 2, h / 2, z)
     scene.add(b)
     const rt = roofTex.clone()
@@ -940,6 +1135,10 @@ const TREE_PALS = [
   [0x56733b, 0x6a8a46, 0x84a055, 0xa7b86a],
 ]
 function tree(x, z, s, cast = true) {
+  if (MK) {
+    MK_TREES.push({ x: x - L / 2, z: z - W / 2, s, cast }) // built as MegaKit instances in buildMegaScene
+    return
+  }
   const g = new THREE.Group()
   const tr = mesh(new THREE.CylinderGeometry(0.2 * s, 0.34 * s, 3.2 * s, 8), toon(0x7a5338), cast)
   tr.position.y = 1.6 * s
@@ -952,7 +1151,7 @@ function tree(x, z, s, cast = true) {
   for (let k = 0; k < 7; k++) {
     const r = rnd(1.3, 2.1) * s,
       up = k / 6
-    const f = mesh(new THREE.IcosahedronGeometry(r, 3), leafMat(cols[Math.min(3, Math.floor(up * 3.2 + rnd(0, 1)))]), cast)
+    const f = mesh(new THREE.IcosahedronGeometry(r, 3), leafMat(cols[Math.min(3, Math.floor(up * 3.2 + rnd(0, 1)))]), false) // leaf shade comes from the dapple map
     f.position.set(rnd(-1.8, 1.8) * s, (3.4 + up * 2.6 + rnd(0, 0.6)) * s, rnd(-1.4, 1.4) * s)
     f.scale.y = 0.85
     g.add(f)
@@ -970,7 +1169,7 @@ function cypress(x, z, s, cast = true) {
   g.add(tr)
   const cm = [leafMat(0x2c5230), leafMat(0x355f35), leafMat(0x41703b)]
   for (let k = 0; k < 4; k++) {
-    const f = mesh(new THREE.IcosahedronGeometry(1, 2), cm[Math.min(2, k)], cast)
+    const f = mesh(new THREE.IcosahedronGeometry(1, 2), cm[Math.min(2, k)], false)
     const w = (1.05 - k * 0.2) * s
     f.scale.set(w, (2.4 - k * 0.35) * s, w)
     f.position.y = (2.4 + k * 1.9) * s
@@ -989,11 +1188,13 @@ for (let x = -70; x < L + 70; x += rnd(14, 24)) cypress(x, -rnd(40, 44), rnd(1.2
 for (const x of [-9, -15, L + 9, L + 15]) for (const y of [2, W / 2 + 10, W - 1]) if (Math.random() < 0.8) tree(x, y, rnd(1, 1.3))
 // leafy hedge behind the wall, with bougainvillea spilling over it in places
 for (let x = -16; x < L + 16; x += 1.7) {
-  const hm = leafMat([0x3c6a31, 0x467638, 0x52803c][(Math.random() * 3) | 0])
-  const h = mesh(new THREE.IcosahedronGeometry(1, 2), hm, false)
-  h.scale.set(rnd(1.2, 1.6), rnd(0.8, 1.05), 0.95)
-  h.position.set(x - L / 2 + rnd(-0.3, 0.3), 0.75, -W / 2 - 6.6 + rnd(-0.15, 0.15))
-  scene.add(h)
+  if (!MK) {
+    const hm = leafMat([0x3c6a31, 0x467638, 0x52803c][(Math.random() * 3) | 0])
+    const h = mesh(new THREE.IcosahedronGeometry(1, 2), hm, false)
+    h.scale.set(rnd(1.2, 1.6), rnd(0.8, 1.05), 0.95)
+    h.position.set(x - L / 2 + rnd(-0.3, 0.3), 0.75, -W / 2 - 6.6 + rnd(-0.15, 0.15))
+    scene.add(h)
+  }
   if (Math.random() < 0.22) {
     const bm = leafMat([0xd6337f, 0xe2549a, 0xc02a70][(Math.random() * 3) | 0])
     for (let k = 0; k < 3; k++) {
@@ -1003,6 +1204,65 @@ for (let x = -16; x < L + 16; x += 1.7) {
     }
   }
 }
+// --- leaf-shade map for the dapple cookie ---
+// Canopies are flattened onto the ground along the sun ray. A ragged band of unseen trees behind the camera
+// (the ones whose branches hang into the top corners) shades the near touchline.
+buildMegaScene()
+const SHADE_SRC = [...MK_SHADE]
+{
+  const v = new THREE.Vector3()
+  for (const t of TREES) {
+    t.g.updateMatrixWorld(true)
+    t.g.traverse((m) => {
+      if (!m.isMesh || m.geometry.type !== 'IcosahedronGeometry') return
+      m.getWorldPosition(v)
+      const sc = new THREE.Vector3()
+      m.getWorldScale(sc)
+      SHADE_SRC.push([v.x, v.y, v.z, m.geometry.parameters.radius * Math.max(sc.x, sc.z), 1])
+    })
+  }
+  for (let x = -L / 2 - 40; x < L / 2 + 40; x += rnd(2.5, 4.5)) {
+    const gap = Math.sin(x * 0.11) + Math.sin(x * 0.29 + 1.7)
+    if (gap > 1.1) continue
+    SHADE_SRC.push([x, rnd(4.5, 6), W / 2 + rnd(11, 14), rnd(2, 3.2), 0.95])
+  }
+}
+function buildShade() {
+  const g = SHADE_CV.getContext('2d'),
+    w = SHADE_CV.width,
+    h = SHADE_CV.height,
+    M = DAPPLE.uShadeMap.value,
+    S = sunVec()
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, w, h)
+  const ax = Math.atan2(S.z, S.x),
+    stretch = Math.min(2.2, 1 / Math.max(0.2, S.y))
+  for (const [x, y, z, r, a] of SHADE_SRC) {
+    const gx = x - (S.x / S.y) * y,
+      gz = z - (S.z / S.y) * y
+    const px = ((gx - M.x) / M.z) * w,
+      pz = ((gz - M.y) / M.w) * h
+    const rx = (r / M.z) * w,
+      rz = (r / M.w) * h
+    g.save()
+    g.translate(px, pz)
+    g.rotate(ax)
+    g.scale(stretch, 1)
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, rz))
+    rg.addColorStop(0, `rgba(255,255,255,${a})`)
+    rg.addColorStop(0.55, `rgba(255,255,255,${a * 0.85})`)
+    rg.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = rg
+    g.beginPath()
+    g.ellipse(0, 0, rx, rz, 0, 0, 7)
+    g.fill()
+    g.restore()
+  }
+  SHADE_TEX.needsUpdate = true
+  DAPPLE._angle = TUNE.sunAngle
+}
+buildShade()
+
 // lamps, benches, telegraph poles with sagging wires
 const LAMP_MAT = new THREE.MeshToonMaterial({ color: 0xfff0b0, emissive: 0xffd77a, emissiveIntensity: 0.6, gradientMap: gradTex })
 let FESTOON = null
@@ -1016,6 +1276,22 @@ for (let x = -8; x < L + 10; x += 12) {
   g.add(hd)
   g.position.set(x - L / 2, 0, -W / 2 - 7.6)
   scene.add(g)
+}
+// night lighting for the pitch: always in the scene (intensity 0 by day) so switching looks never recompiles shaders
+const NIGHT_LIGHTS = []
+for (const x of [6, 26, 40, 58]) {
+  const l = new THREE.PointLight(0xffc27a, 0, 22, 1.4)
+  l.position.set(x - L / 2, 4.6, -W / 2 - 7)
+  l.userData.k = 1
+  scene.add(l)
+  NIGHT_LIGHTS.push(l)
+}
+for (const x of [L * 0.22, L * 0.78]) {
+  const l = new THREE.PointLight(0xdfe8ff, 0, 62, 1.7)
+  l.position.set(x - L / 2, 13, W / 2 + 12)
+  l.userData.k = 1.5
+  scene.add(l)
+  NIGHT_LIGHTS.push(l)
 }
 // festoon lights strung lamp to lamp: warm bulbs that catch the bloom
 {
