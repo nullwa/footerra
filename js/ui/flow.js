@@ -6,9 +6,9 @@ function showScreen(id) {
   document.body.classList.toggle('bd', id === 'title' || id === 'menu')
   backdropTime()
 }
-// the painted backdrop follows the light mode: daylight park, or the floodlit version at dusk / night
+// (kept for the CSS hook; the menus show the live 3D scene, which follows the light mode by itself)
 function backdropTime() {
-  document.body.classList.toggle('bd-night', TUNE.sunMode === 'dusk' || TUNE.sunMode === 'night')
+  document.body.classList.toggle('bd-night', TUNE.sunMode === 'night')
 }
 Bus.on('look', backdropTime)
 function moveSel(d) {
@@ -123,7 +123,7 @@ $('pauseB').onclick = () => togglePause()
 $('mute').onclick = toggleMute
 $('sunB').onclick = () => cycleLook()
 $('devB').onclick = () => DevDrawer.toggle()
-Bus.on('look', ({ mode }) => ($('sunB').textContent = { day: '☀', golden: '🌇', dusk: '🌆', night: '🌙' }[mode]))
+Bus.on('look', ({ mode }) => ($('sunB').textContent = { day: '☀', night: '🌙' }[mode] || '☀'))
 if (isTouch) $('startTxt').textContent = 'TAP TO START'
 
 // the title screen is up from the start, without a showScreen call

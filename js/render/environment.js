@@ -369,7 +369,7 @@ const sstep = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 // grass palette: warm sage, never lime
-const GRASS = { base: [76, 134, 62], cool: [34, 82, 70], warm: [150, 170, 78], dirt: [200, 170, 120], soil: [156, 122, 84] }
+const GRASS = { base: [58, 116, 50], cool: [28, 72, 58], warm: [134, 160, 64], dirt: [200, 170, 120], soil: [156, 122, 84] } // deep meadow green, sunlit tips
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 // a short tapered blade stroke; wraps across the edges when tile size is given
 function blades(g, w, h, n, opts) {
@@ -543,7 +543,7 @@ const pitchTex = canvasTex((L + PM * 2) * PX, (W + PM * 2) * PX, (g, w, h) => {
       x1 = X(((i + 1) * L) / n)
     const gr = g.createLinearGradient(x0, 0, x1, 0)
     const col = i % 2 ? 'rgba(30,66,40,' : 'rgba(255,240,178,'
-    const a = i % 2 ? 0.1 : 0.11
+    const a = 0 // no mowing stripes: a park meadow, not a stadium
     gr.addColorStop(0, col + '0)')
     gr.addColorStop(0.06, col + a + ')')
     gr.addColorStop(0.94, col + a + ')')
@@ -574,6 +574,12 @@ const pitchTex = canvasTex((L + PM * 2) * PX, (W + PM * 2) * PX, (g, w, h) => {
     [L - 7.5, W / 2, 1.3, 1.3, 0.75],
     [13, W / 2 + 4, 2.4, 1.8, 0.55],
     [L - 13, W / 2 - 4, 2.4, 1.8, 0.55],
+    // wings and corners where kids always run, and the spot by the bench where everyone kicks off their shoes
+    [19, 5.5, 3.4, 1.6, 0.5],
+    [L - 21, W - 5, 3.2, 1.7, 0.5],
+    [L / 2 + 9, W / 2 - 3, 2.2, 2.0, 0.42],
+    [1.2, 1.2, 2.2, 2.2, 0.6],
+    [L - 1.2, W - 1.2, 2.2, 2.2, 0.6],
   ]
   noiseWash(g, w, h, 3, 34, 4, 57, (nn, u, v) => {
     const x = wx(u),
@@ -583,7 +589,7 @@ const pitchTex = canvasTex((L + PM * 2) * PX, (W + PM * 2) * PX, (g, w, h) => {
     const dirt = sstep(0.42, 0.78, wv + (nn - 0.5) * 0.75)
     if (dirt <= 0) return [0, 0, 0, 0]
     const k = clamp((nn - 0.3) * 2, 0, 1)
-    return [lerp(GRASS.soil[0], GRASS.dirt[0], k), lerp(GRASS.soil[1], GRASS.dirt[1], k), lerp(GRASS.soil[2], GRASS.dirt[2], k), dirt * 0.82]
+    return [lerp(GRASS.soil[0], GRASS.dirt[0], k), lerp(GRASS.soil[1], GRASS.dirt[1], k), lerp(GRASS.soil[2], GRASS.dirt[2], k), dirt * 0.5]
   })
   // grain in the dirt
   for (let i = 0; i < 9000; i++) {
@@ -600,15 +606,16 @@ const pitchTex = canvasTex((L + PM * 2) * PX, (W + PM * 2) * PX, (g, w, h) => {
   blades(g, w, h, 30000, { len: [3, 8], cols: GC, alpha: [0.05, 0.15], mask: inPlay })
   blades(g, w, h, 16000, { len: [6, 15], width: [1.2, 2.8], cols: GC, alpha: [0.08, 0.2], mask: (u, v) => !inPlay(u, v) })
   // flowers: plenty in the rough, a few brave ones on the pitch
-  flowers(g, w, h, 900, 2.4, (u, v) => !inPlay(u, v) || Math.random() < 0.02)
+  flowers(g, w, h, 1500, 2.4, (u, v) => !inPlay(u, v) || Math.random() < 0.035)
   // hand-painted chalk: three loose passes, each a little off
   const chalk = (draw) => {
     for (let k = 0; k < 3; k++) {
       g.save()
       g.translate(rnd(-1.3, 1.3), rnd(-1.3, 1.3))
-      g.strokeStyle = `rgba(255,253,240,${k ? 0.34 : 0.5})`
+      g.strokeStyle = `rgba(255,253,240,${k ? 0.16 : 0.3})`
       g.fillStyle = 'rgba(255,253,240,.6)'
-      g.lineWidth = 0.12 * PX * rnd(0.85, 1.15)
+      g.setLineDash([rnd(0.6, 1.4) * PX, rnd(0.05, 0.25) * PX]) // patchy, kid-painted chalk
+      g.lineWidth = 0.08 * PX * rnd(0.85, 1.15)
       g.lineJoin = 'round'
       g.lineCap = 'round'
       draw()
@@ -681,7 +688,7 @@ const GRASS_IMS = []
   }
   blade.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
   blade.computeVertexNormals()
-  const N = 4200
+  const N = 7000
   const gmat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradTex, side: THREE.DoubleSide })
   gmat.onBeforeCompile = (sh) => {
     dappleHook(sh)
@@ -704,7 +711,7 @@ const GRASS_IMS = []
       y = rnd(-6, W + 14)
     const inPitch = x > -1 && x < L + 1 && y > -1 && y < W + 1
     if (inPitch) continue
-    const s = rnd(0.8, 1.8) * (y > W + 2 ? 1.3 : 1)
+    const s = rnd(0.9, 1.9) * (y > W + 2 ? 1.45 : 1)
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(6))
     m.compose(new THREE.Vector3(x - L / 2, 0, y - W / 2), q, new THREE.Vector3(s, s * rnd(0.8, 1.4), s))
     im.setMatrixAt(n, m)
@@ -727,7 +734,7 @@ const GRASS_IMS = []
     return Math.min(...d) < 0.4
   }
   const worn = (x, y) => hyp((Math.min(x, L - x) - 2.6) / 4.6, (y - W / 2) / 3.4) < 1 || hyp(x - L / 2, y - W / 2) < 3
-  const NP = 9000,
+  const NP = 26000,
     pim = new THREE.InstancedMesh(blade, gmat, NP),
     pg = [0x4c7634, 0x587f38, 0x44692e, 0x66883c]
   n = 0
@@ -735,9 +742,9 @@ const GRASS_IMS = []
     const x = rnd(-0.6, L + 0.6),
       y = rnd(-0.6, W + 0.6)
     if (nearLine(x, y) || worn(x, y)) continue
-    const s = rnd(0.3, 0.55)
+    const s = rnd(0.4, 0.75) * (y > W * 0.7 ? 1.25 : 1) // taller toward the camera
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(6))
-    m.compose(new THREE.Vector3(x - L / 2, 0, y - W / 2), q, new THREE.Vector3(s, s * rnd(0.6, 1.0), s))
+    m.compose(new THREE.Vector3(x - L / 2, 0, y - W / 2), q, new THREE.Vector3(s, s * rnd(0.8, 1.35), s))
     pim.setMatrixAt(n, m)
     pim.setColorAt(n, c.set(pg[n % 4]))
     n++
@@ -745,14 +752,14 @@ const GRASS_IMS = []
   pim.receiveShadow = true
   scene.add(pim)
   GRASS_IMS.push({ im: pim, n: NP })
-  const NF = 700,
+  const NF = 1600,
     fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradTex }), NF)
   const fc = [0xffffff, 0xfff3a6, 0xffd23f, 0xffb3c7, 0xffffff, 0xc9b8ff]
   n = 0
   while (n < NF) {
     const x = rnd(-14, L + 14),
       y = rnd(-6, W + 14)
-    if (x > -1.5 && x < L + 1.5 && y > -1.5 && y < W + 1.5) continue
+    if (x > -1.5 && x < L + 1.5 && y > -1.5 && y < W + 1.5 && Math.random() < 0.8) continue // a few daisies on the pitch too
     m.compose(new THREE.Vector3(x - L / 2, rnd(0.1, 0.22), y - W / 2), q.identity(), new THREE.Vector3(1, 0.5, 1).multiplyScalar(rnd(0.8, 1.4)))
     fl.setMatrixAt(n, m)
     fl.setColorAt(n, c.set(fc[n % fc.length]))
@@ -789,7 +796,7 @@ const GRASS_IMS = []
   gravel.repeat.set(700 / 3, 3)
   const path = mesh(new THREE.PlaneGeometry(700, 9), new THREE.MeshToonMaterial({ map: gravel, gradientMap: gradTex }), false, true)
   path.rotation.x = -Math.PI / 2
-  path.position.set(0, 0.01, -W / 2 - 40)
+  path.position.set(0, 0.01, -W / 2 - 26)
   scene.add(path)
   // worn dirt track where kids walk and sit, ragged at the edges
   const track = canvasTex(
@@ -847,20 +854,26 @@ const GRASS_IMS = []
     true
   )
   stone.repeat.set((L + 34) / 3, 1)
-  const wall = mesh(new THREE.BoxGeometry(L + 34, 0.55, 0.45), new THREE.MeshToonMaterial({ map: stone, gradientMap: gradTex }), true, true)
-  wall.position.set(0, 0.28, -W / 2 - 5.5)
+  // no wall between park and street (it read as a stadium barrier): a stone kerb and a pavement instead
+  stone.repeat.set(140, 1)
+  const kerb = mesh(new THREE.BoxGeometry(420, 0.22, 0.5), new THREE.MeshToonMaterial({ map: stone, gradientMap: gradTex }), false, true)
+  kerb.position.set(0, 0.11, -W / 2 - 21.5)
+  scene.add(kerb)
+  const pave = mesh(new THREE.PlaneGeometry(420, 3), toon(0xe3d2ae), false, true)
+  pave.rotation.x = -Math.PI / 2
+  pave.position.set(0, 0.2, -W / 2 - 20)
+  scene.add(pave)
+  const wall = new THREE.Group()
   scene.add(wall)
-  const cap = mesh(new THREE.BoxGeometry(L + 34.4, 0.1, 0.65), toon(0xd8c39a))
-  cap.position.set(0, 0.6, -W / 2 - 5.5)
-  scene.add(cap)
+
 }
 
 // --- Mediterranean town ---
-const PLASTER = ['#f1d39c', '#efbf8c', '#f6e3bd', '#e7a979', '#f0cc95', '#dd9b6e', '#f3dfc0', '#e9b98f']
-const SHUT = ['#2f8a74', '#3b7fa8', '#2f8a74', '#5a8f46']
-function facadeTex(w, h, col, shut, shop) {
-  const S = 40,
-    cw = Math.round(w * S),
+// sun-warmed plaster: ochre, apricot, cream and terracotta, with green and teal shutters
+const PLASTER = ['#e6b06e', '#e49a62', '#eccb92', '#d6855a', '#e5aa66', '#cc7a4e', '#ead0a0', '#df9864'] // deep enough to hold colour in full sun
+const SHUT = ['#2f6b4f', '#2f8a74', '#3b7fa8', '#4f7a3a']
+function facadeTex(w, h, col, shut, shop, S = 40) {
+  const cw = Math.round(w * S),
     ch = Math.round(h * S),
     lit = [] // window rects, for the night glow map
   const tex = canvasTex(cw, ch, (g) => {
@@ -1025,22 +1038,25 @@ const roofTex = canvasTex(
   },
   true
 )
-{
-  let x = -120,
-    i = 0
-  while (x < L + 120) {
-    const w = rnd(9, 15),
-      h = rnd(7, 12.5),
-      dpt = rnd(7, 10),
-      z = -W / 2 - 48 - rnd(0, 8),
-      col = PLASTER[i % PLASTER.length]
-    const shop = Math.random() < 0.35
-    const ft = facadeTex(w, h, col, SHUT[i % 4], shop)
+// one house: x is its left edge (pitch coordinates), y0 the ground it stands on, S the facade texel density
+// (the hillside rows are far and blurred by the tilt-shift, so they get small textures)
+const STREET_Z = -W / 2 - 34
+function house(x, w, h, dpt, z, y0, i, S = 40, street = true) {
+  {
+    const col = PLASTER[i % PLASTER.length]
+    const shop = street && Math.random() < 0.35
+    const ft = facadeTex(w, h, col, SHUT[i % 4], shop, S)
     const front = new THREE.MeshToonMaterial({ map: ft, gradientMap: gradTex, emissive: 0xffffff, emissiveMap: ft.userData.glow, emissiveIntensity: 0 }),
       side = toon(new THREE.Color(col).getHex())
     const b = mesh(new THREE.BoxGeometry(w, h, dpt), [side, side, side, side, front, side], false, false)
     WINDOW_MATS.push(front)
-    b.position.set(x + w / 2 - L / 2, h / 2, z)
+    b.position.set(x + w / 2 - L / 2, y0 + h / 2, z)
+    if (y0 > 0) {
+      // plinth down into the terrace below, so no house floats on the slope
+      const pl = mesh(new THREE.BoxGeometry(w, 3, dpt), side, false, false)
+      pl.position.set(x + w / 2 - L / 2, y0 - 1.5, z)
+      scene.add(pl)
+    }
     scene.add(b)
     const rt = roofTex.clone()
     rt.needsUpdate = true
@@ -1048,14 +1064,14 @@ const roofTex = canvasTex(
     const roof = mesh(new THREE.ConeGeometry(1, 1, 4, 1), new THREE.MeshToonMaterial({ map: rt, gradientMap: gradTex }), false)
     roof.rotation.y = Math.PI / 4
     roof.scale.set(w * 0.76, rnd(2, 3.2), dpt * 0.76)
-    roof.position.set(x + w / 2 - L / 2, h + roof.scale.y / 2, z)
+    roof.position.set(x + w / 2 - L / 2, y0 + h + roof.scale.y / 2, z)
     scene.add(roof)
     if (Math.random() < 0.5) {
       const ch = mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), toon(0xd9b48a), false)
-      ch.position.set(x + w * rnd(0.25, 0.75) - L / 2, h + 1.6, z - 1)
+      ch.position.set(x + w * rnd(0.25, 0.75) - L / 2, y0 + h + 1.6, z - 1)
       scene.add(ch)
     }
-    if (shop || Math.random() < 0.3) {
+    if (shop || (street && Math.random() < 0.3)) {
       const st = canvasTex(64, 16, (g) => {
         for (let k = 0; k < 8; k++) {
           g.fillStyle =
@@ -1067,7 +1083,7 @@ const roofTex = canvasTex(
       })
       const aw = mesh(new THREE.BoxGeometry(w * 0.62, 0.12, 2.4), new THREE.MeshToonMaterial({ map: st, gradientMap: gradTex }), false)
       aw.rotation.x = 0.38
-      aw.position.set(x + w * 0.38 - L / 2, 3.3, z + dpt / 2 + 1.05)
+      aw.position.set(x + w * 0.38 - L / 2, y0 + 3.3, z + dpt / 2 + 1.05)
       scene.add(aw)
       if (shop)
         for (let k = 0; k < 2; k++) {
@@ -1082,12 +1098,73 @@ const roofTex = canvasTex(
           scene.add(t)
         }
     }
-    x += w + rnd(0, 2)
-    i++
   }
 }
-// hillside village behind the street: the Bicycle Kicks town mesh, baked with toon colours by tools/bake_town.py
-// (its own origin is that game's pitch; it is scaled up, lifted and pushed back so it climbs the hill behind our facades)
+// the street facing the park, with a gap where the lane climbs the hill
+{
+  let x = -120,
+    i = 0
+  while (x < L + 120) {
+    const w = rnd(9, 15)
+    if (!(x + w > L / 2 - 6 && x < L / 2 + 6)) house(x, w, rnd(7, 12.5), rnd(7, 10), STREET_Z - rnd(0, 4), 0, i++)
+    x += w + rnd(0, 2)
+  }
+}
+// the village climbing the hill behind: terraces with stone retaining walls, a row of houses on each, the lane up
+// the middle, and trees between (planted after the tree builders below)
+const HILL_TREES = []
+{
+  const ROWS = 3,
+    STEP_Z = 17,
+    STEP_Y = 3.4
+  const stoneM = toon(0xd8c096),
+    turfM = toon(0x7f9f52)
+  for (let r = 1; r <= ROWS; r++) {
+    const z = STREET_Z - r * STEP_Z,
+      y0 = r * STEP_Y
+    // terrace: green top, stone front
+    const t = mesh(new THREE.BoxGeometry(420, y0, STEP_Z + 2), [stoneM, stoneM, turfM, turfM, stoneM, stoneM], false, true)
+    t.position.set(0, y0 / 2, z - 1)
+    scene.add(t)
+    let x = -95 + rnd(0, 6),
+      i = r * 7
+    while (x < L + 95) {
+      const w = rnd(7, 12)
+      const gap = x + w > L / 2 - 5 && x < L / 2 + 5
+      if (!gap && Math.random() < 0.86) house(x, w, rnd(6, 10.5), rnd(6, 8), z - rnd(0, 3), y0, i++, 16, false)
+      else if (!gap) HILL_TREES.push([x + w / 2, z - 2, y0])
+      if (Math.random() < 0.45) HILL_TREES.push([x + w + 1, z + 5.5, y0])
+      x += w + rnd(0.5, 3.5)
+    }
+  }
+  // the lane: climbs from the street straight up the hill between the rows
+  const run = ROWS * STEP_Z,
+    rise = ROWS * STEP_Y
+  const lane = mesh(new THREE.PlaneGeometry(8, Math.hypot(run, rise) + 4), toon(0xdcc69c), false, true)
+  lane.rotation.x = -Math.PI / 2 + Math.atan2(rise, run)
+  lane.position.set(0, rise / 2 + 0.08, STREET_Z - run / 2 + 2)
+  scene.add(lane)
+  // low walls along the lane
+  for (const sx of [-4.3, 4.3]) {
+    const lw = mesh(new THREE.BoxGeometry(0.5, 0.9, Math.hypot(run, rise) + 4), stoneM, false, true)
+    lw.rotation.x = Math.atan2(rise, run)
+    lw.position.set(sx, rise / 2 + 0.5, STREET_Z - run / 2 + 2)
+    scene.add(lw)
+  }
+  // the hilltop: a green crown with a little chapel at the top of the lane
+  const crown = mesh(new THREE.BoxGeometry(420, rise + 2, 60), [stoneM, stoneM, turfM, turfM, turfM, turfM], false, true)
+  crown.position.set(0, (rise + 2) / 2, STREET_Z - run - 38)
+  scene.add(crown)
+  house(-6 + L / 2, 12, 9, 9, STREET_Z - run - 14, rise + 2, 3, 20, false)
+  const tower = mesh(new THREE.BoxGeometry(3.4, 8, 3.4), toon(0xf3dfc0), false)
+  tower.position.set(8.2, rise + 2 + 13, STREET_Z - run - 14)
+  scene.add(tower)
+  const cap = mesh(new THREE.ConeGeometry(2.8, 3, 4), toon(0xc4623e), false)
+  cap.rotation.y = Math.PI / 4
+  cap.position.set(8.2, rise + 2 + 18.5, STREET_Z - run - 14)
+  scene.add(cap)
+}
+// legacy: the Bicycle Kicks town mesh (only if js/render/town-data.js is loaded again; index.html no longer loads it)
 const TOWN_DZ = -74,
   TOWN_DY = 7,
   TOWN_S = 1.25
@@ -1206,9 +1283,9 @@ const TREE_PALS = [
   [0x335c30, 0x44703a, 0x588546, 0x7c9c56],
   [0x56733b, 0x6a8a46, 0x84a055, 0xa7b86a],
 ]
-function tree(x, z, s, cast = true) {
+function tree(x, z, s, cast = true, y = 0) {
   if (MK) {
-    MK_TREES.push({ x: x - L / 2, z: z - W / 2, s, cast }) // built as MegaKit instances in buildMegaScene
+    MK_TREES.push({ x: x - L / 2, z: z - W / 2, s, cast, y }) // built as MegaKit instances in buildMegaScene
     return
   }
   const g = new THREE.Group()
@@ -1228,13 +1305,13 @@ function tree(x, z, s, cast = true) {
     f.scale.y = 0.85
     g.add(f)
   }
-  g.position.set(x - L / 2, 0, z - W / 2)
+  g.position.set(x - L / 2, y, z - W / 2)
   g.rotation.y = rnd(6)
   scene.add(g)
   TREES.push({ g, ph: rnd(6), amp: rnd(0.008, 0.016) })
 }
 // tall Mediterranean cypress: a dark flame shape that punctuates the soft canopy
-function cypress(x, z, s, cast = true) {
+function cypress(x, z, s, cast = true, y = 0) {
   const g = new THREE.Group()
   const tr = mesh(new THREE.CylinderGeometry(0.12 * s, 0.18 * s, 1.2 * s, 6), toon(0x6b4a32), cast)
   tr.position.y = 0.6 * s
@@ -1247,7 +1324,7 @@ function cypress(x, z, s, cast = true) {
     f.position.y = (2.4 + k * 1.9) * s
     g.add(f)
   }
-  g.position.set(x - L / 2, 0, z - W / 2)
+  g.position.set(x - L / 2, y, z - W / 2)
   scene.add(g)
   TREES.push({ g, ph: rnd(6), amp: rnd(0.004, 0.008) })
 }
@@ -1255,27 +1332,11 @@ for (let x = -46; x < L + 46; x += rnd(12, 18)) {
   if (Math.random() < 0.22) cypress(x, -rnd(10, 13), rnd(1.0, 1.25))
   else tree(x, -rnd(9, 14), rnd(1.15, 1.5))
 }
-for (let x = -80; x < L + 80; x += rnd(17, 26)) tree(x, -rnd(30, 38), rnd(1.2, 1.5), false)
-for (let x = -70; x < L + 70; x += rnd(14, 24)) cypress(x, -rnd(40, 44), rnd(1.2, 1.6), false)
+for (let x = -80; x < L + 80; x += rnd(17, 26)) if (Math.abs(x - L / 2) > 7) tree(x, -rnd(15, 18), rnd(1.2, 1.5), false)
+// hillside trees between the houses (pitch-space z, so add W / 2 back)
+for (const [hx, hz, hy] of HILL_TREES) Math.random() < 0.4 ? cypress(hx, hz + W / 2, rnd(1.1, 1.5), false, hy) : tree(hx, hz + W / 2, rnd(1.0, 1.4), false, hy)
 for (const x of [-9, -15, L + 9, L + 15]) for (const y of [2, W / 2 + 10, W - 1]) if (Math.random() < 0.8) tree(x, y, rnd(1, 1.3))
-// leafy hedge behind the wall, with bougainvillea spilling over it in places
-for (let x = -16; x < L + 16; x += 1.7) {
-  if (!MK) {
-    const hm = leafMat([0x3c6a31, 0x467638, 0x52803c][(Math.random() * 3) | 0])
-    const h = mesh(new THREE.IcosahedronGeometry(1, 2), hm, false)
-    h.scale.set(rnd(1.2, 1.6), rnd(0.8, 1.05), 0.95)
-    h.position.set(x - L / 2 + rnd(-0.3, 0.3), 0.75, -W / 2 - 6.6 + rnd(-0.15, 0.15))
-    scene.add(h)
-  }
-  if (Math.random() < 0.22) {
-    const bm = leafMat([0xd6337f, 0xe2549a, 0xc02a70][(Math.random() * 3) | 0])
-    for (let k = 0; k < 3; k++) {
-      const b = mesh(new THREE.IcosahedronGeometry(rnd(0.35, 0.6), 1), bm, false)
-      b.position.set(x - L / 2 + rnd(-0.9, 0.9), rnd(1.1, 1.6), -W / 2 - 6.1 + rnd(-0.3, 0.3))
-      scene.add(b)
-    }
-  }
-}
+// loose clumps of shrubs along the park edge instead of a hedge line (MegaKit bushes, placed in megakit.js)
 // --- leaf-shade map for the dapple cookie ---
 // Canopies are flattened onto the ground along the sun ray. A ragged band of unseen trees behind the camera
 // (the ones whose branches hang into the top corners) shades the near touchline.
@@ -1338,22 +1399,30 @@ buildShade()
 // lamps, benches, telegraph poles with sagging wires
 const LAMP_MAT = new THREE.MeshToonMaterial({ color: 0xfff0b0, emissive: 0xffd77a, emissiveIntensity: 0.6, gradientMap: gradTex })
 let FESTOON = null
-for (let x = -8; x < L + 10; x += 12) {
+// old lantern street lamps along the pavement: dark green post, glass lantern, little cap
+const LAMP_IRON = toon(0x24433a)
+for (let x = -24; x < L + 26; x += 14) {
   const g = new THREE.Group()
-  const p = mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 8), toon(0x2e3d42))
+  const base = mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), LAMP_IRON)
+  base.position.y = 0.25
+  g.add(base)
+  const p = mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.6, 8), LAMP_IRON)
   p.position.y = 2.1
   g.add(p)
-  const hd = mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.5, 6), LAMP_MAT)
-  hd.position.y = 4.35
+  const hd = mesh(new THREE.CylinderGeometry(0.22, 0.15, 0.55, 6), LAMP_MAT)
+  hd.position.y = 4.15
   g.add(hd)
-  g.position.set(x - L / 2, 0, -W / 2 - 7.6)
+  const top = mesh(new THREE.ConeGeometry(0.3, 0.3, 6), LAMP_IRON)
+  top.position.y = 4.58
+  g.add(top)
+  g.position.set(x - L / 2, 0.2, -W / 2 - 19.2)
   scene.add(g)
 }
 // night lighting for the pitch: always in the scene (intensity 0 by day) so switching looks never recompiles shaders
 const NIGHT_LIGHTS = []
 for (const x of [6, 26, 40, 58]) {
   const l = new THREE.PointLight(0xffc27a, 0, 22, 1.4)
-  l.position.set(x - L / 2, 4.6, -W / 2 - 7)
+  l.position.set(x - L / 2, 4.3, -W / 2 - 18.5)
   l.userData.k = 1
   scene.add(l)
   NIGHT_LIGHTS.push(l)
@@ -1365,50 +1434,43 @@ for (const x of [L * 0.22, L * 0.78]) {
   scene.add(l)
   NIGHT_LIGHTS.push(l)
 }
-// festoon lights strung lamp to lamp: warm bulbs that catch the bloom
-{
-  const pts = [],
-    wire = []
-  for (let x = -8; x + 12 < L + 10; x += 12)
-    for (let k = 0; k <= 16; k++) {
-      const t = k / 16,
-        px = x + 12 * t - L / 2,
-        py = 4.05 - Math.sin(t * Math.PI) * 0.85,
-        pz = -W / 2 - 7.6
-      wire.push(new THREE.Vector3(px, py, pz))
-      if (k > 0 && k < 16) pts.push([px, py - 0.12, pz])
-    }
-  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wire), new THREE.LineBasicMaterial({ color: 0x3a3330 })))
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), pts.length)
-  const m = new THREE.Matrix4(),
-    c = new THREE.Color()
-  const glow = [
-    [3.2, 2.3, 1.2],
-    [3.2, 1.9, 1.0],
-    [3.0, 2.5, 1.6],
-    [3.2, 1.5, 1.1],
-  ]
-  pts.forEach(([x, y, z], i) => {
-    m.makeTranslation(x, y, z)
-    bulbs.setMatrixAt(i, m)
-    bulbs.setColorAt(i, c.setRGB(...glow[i % 4]))
-  })
-  scene.add(bulbs)
-  FESTOON = bulbs
-}
-for (let x = 6; x < L; x += 16) {
+// (no festoon lights: FESTOON stays null and the light modes skip it)
+const BENCH_WOOD = toon(0x3d86c0),
+  BENCH_IRON = toon(0xe9e4d8)
+for (let x = 6, bi = 0; x < L; x += 16, bi++) {
   const b = new THREE.Group()
-  const seat = mesh(new THREE.BoxGeometry(2.4, 0.12, 0.5), toon(0xa56f3f))
-  seat.position.y = 0.5
-  b.add(seat)
-  const back = mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1), toon(0xa56f3f))
-  back.position.set(0, 0.85, -0.25)
-  b.add(back)
+  // two-slat seat and back, chunky, with an ink outline so they read at the sideline camera's distance
+  for (const sz of [-0.12, 0.12]) {
+    const seat = ink(mesh(new THREE.BoxGeometry(2.4, 0.1, 0.2), BENCH_WOOD), 1.04, 0.5)
+    seat.position.set(0, 0.5, sz)
+    b.add(seat)
+  }
+  for (const sy of [0.78, 0.98]) {
+    const back = ink(mesh(new THREE.BoxGeometry(2.4, 0.14, 0.07), BENCH_WOOD), 1.04, 0.5)
+    back.position.set(0, sy, -0.27)
+    b.add(back)
+  }
   for (const s of [-1, 1]) {
-    const leg = mesh(new THREE.BoxGeometry(0.1, 0.5, 0.5), toon(0x333a3d))
+    const leg = mesh(new THREE.BoxGeometry(0.1, 0.5, 0.5), BENCH_IRON)
     leg.position.set(s * 1.05, 0.25, 0)
     b.add(leg)
+    const up = mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), BENCH_IRON)
+    up.position.set(s * 1.05, 0.8, -0.27)
+    b.add(up)
   }
+  // what kids leave on a bench: a kit bag, a balled-up jumper, a water bottle
+  const R = prng(40 + bi)
+  const bag = ink(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.62, 10), toon([0xe8504a, 0x2f6fb0, 0xf2c230, 0x27ae60][bi % 4])), 1.05, 0.4)
+  bag.rotation.z = Math.PI / 2
+  bag.position.set(-0.6 + R() * 0.3, 0.72, 0.02)
+  b.add(bag)
+  const jumper = mesh(new THREE.IcosahedronGeometry(0.17, 1), toon([0xfff4e2, 0xe84a8a, 0x3cc0c0, 0xff8f3a][(bi + 1) % 4]))
+  jumper.scale.set(1.5, 0.55, 1.1)
+  jumper.position.set(0.55 + R() * 0.2, 0.62, 0.04)
+  b.add(jumper)
+  const bottle = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8), toon(0x9fd6f0))
+  bottle.position.set(1.0, 0.12, 0.35)
+  b.add(bottle)
   b.position.set(x - L / 2, 0, -W / 2 - 3.6)
   scene.add(b)
 }
@@ -1473,14 +1535,60 @@ for (let x = 6; x < L; x += 16) {
   scene.add(b)
 }
 
+// --- parked cars: chunky little hatchbacks in faded paint ---
+function car(x, z, ry, col) {
+  const g = new THREE.Group(),
+    body = toon(col),
+    glass = toon(0x2d4a5e),
+    tyre = toon(0x222222),
+    chrome = toon(0xe8e2d4)
+  const lower = ink(mesh(new THREE.BoxGeometry(3.7, 0.75, 1.7), body), 1.03, 0.6)
+  lower.position.y = 0.62
+  g.add(lower)
+  const cab = ink(mesh(new THREE.BoxGeometry(2.1, 0.7, 1.55), body), 1.03, 0.6)
+  cab.position.set(-0.25, 1.32, 0)
+  g.add(cab)
+  for (const sz of [-0.79, 0.79]) {
+    const w = mesh(new THREE.BoxGeometry(1.8, 0.48, 0.02), glass)
+    w.position.set(-0.25, 1.36, sz)
+    g.add(w)
+  }
+  for (const sx of [0.84, -1.34]) {
+    const w = mesh(new THREE.BoxGeometry(0.02, 0.48, 1.35), glass)
+    w.position.set(sx, 1.36, 0)
+    g.add(w)
+  }
+  for (const [wx, wz] of [[1.2, 0.8], [-1.2, 0.8], [1.2, -0.8], [-1.2, -0.8]]) {
+    const t = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 14), tyre)
+    t.rotation.x = Math.PI / 2
+    t.position.set(wx, 0.34, wz)
+    g.add(t)
+  }
+  for (const sx of [1.86, -1.86]) {
+    const bump = mesh(new THREE.BoxGeometry(0.12, 0.18, 1.72), chrome)
+    bump.position.set(sx, 0.38, 0)
+    g.add(bump)
+  }
+  g.position.set(x, 0, z)
+  g.rotation.y = ry
+  scene.add(g)
+  return g
+}
+{
+  const cols = [0xe0663e, 0x3f8f8a, 0xe9d8a6, 0x6b8fc4, 0xc94c3c, 0x8fb07a]
+  let k = 0
+  for (let x = -60; x < 60; x += rnd(9, 16)) if (Math.abs(x) > 6 && Math.random() < 0.7) car(x, -W / 2 - 23.3, rnd(-0.03, 0.03), cols[k++ % cols.length])
+}
+
 // --- goals ---
 const netTex = canvasTex(
   128,
   128,
   (g, w, h) => {
-    g.strokeStyle = 'rgba(255,255,255,.9)'
-    g.lineWidth = 3
-    for (let i = 0; i <= w; i += 16) {
+    g.strokeStyle = 'rgba(250,244,228,.95)'
+    g.lineWidth = 5
+    g.lineCap = 'round'
+    for (let i = 0; i <= w; i += 21) {
       g.beginPath()
       g.moveTo(i, 0)
       g.lineTo(i, h)
@@ -1505,17 +1613,29 @@ function makeGoal(side) {
   const g = new THREE.Group(),
     d = side ? 1 : -1,
     depth = 1.8,
-    postM = toon(0xfaf6ee),
-    r = 0.08
+    postM = toon(0xf7f1e3),
+    r = 0.1
   const post = (x1, y1, z1, x2, y2, z2, rad = r) => {
     const a = new THREE.Vector3(x1, y1, z1),
       b = new THREE.Vector3(x2, y2, z2)
     const len = a.distanceTo(b)
-    const m = mesh(new THREE.CylinderGeometry(rad, rad, len, 10), postM)
+    const m = mesh(new THREE.CylinderGeometry(rad, rad, len, 12), postM)
     m.position.copy(a).add(b).multiplyScalar(0.5)
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
+    if (rad > 0.06) ink(m, 1.22, 0.02)
     g.add(m)
+    // rounded joints, so the frame reads as one painted tube rather than separate sticks
+    for (const p of [a, b]) {
+      const j = mesh(new THREE.SphereGeometry(rad * 1.04, 12, 8), postM)
+      j.position.copy(p)
+      g.add(j)
+    }
   }
+  // ground frame along the back and sides, holding the net down
+  const d0 = side ? 1 : -1
+  post(d0 * 1.8, 0.04, -GHW, d0 * 1.8, 0.04, GHW, 0.04)
+  post(0, 0.04, -GHW, d0 * 1.8, 0.04, -GHW, 0.04)
+  post(0, 0.04, GHW, d0 * 1.8, 0.04, GHW, 0.04)
   post(0, 0, -GHW, 0, GH, -GHW)
   post(0, 0, GHW, 0, GH, GHW)
   post(0, GH, -GHW - r, 0, GH, GHW + r)
@@ -1527,7 +1647,7 @@ function makeGoal(side) {
   const nm = (w, h) => {
     const t = netTex.clone()
     t.needsUpdate = true
-    t.repeat.set(w * 1.6, h * 1.6)
+    t.repeat.set(w * 1.25, h * 1.25)
     return new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, depthWrite: false })
   }
   const back = mesh(new THREE.PlaneGeometry(GHW * 2, GH * 0.8, 16, 8), nm(GHW * 2, GH * 0.8), false)

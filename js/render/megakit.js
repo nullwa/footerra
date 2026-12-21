@@ -156,7 +156,7 @@ function buildMegaScene() {
   const byModel = {}
   for (const t of MK_TREES) {
     const model = pick(['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5'])
-    const o = { x: t.x, z: t.z, s: t.s * 1.15, ry: rnd(6.28), leaf: pick(MK_LEAF), cast: t.cast }
+    const o = { x: t.x, y: t.y || 0, z: t.z, s: t.s * 1.15, ry: rnd(6.28), leaf: pick(MK_LEAF), cast: t.cast }
     ;(byModel[model + (t.cast ? '|c' : '')] ||= []).push(o)
     MK.shadeFrom(model, o)
   }
@@ -170,12 +170,18 @@ function buildMegaScene() {
     MK.place(m, [o], { cast: true })
     MK.shadeFrom(m, o)
   }
-  // flowering hedge behind the wall
+  // flowering shrubs along the park edge
   const hedge = [],
     hedgeF = []
-  for (let x = -L / 2 - 16; x < L / 2 + 16; x += rnd(1.3, 1.8)) {
-    const o = { x: x + rnd(-0.3, 0.3), z: -W / 2 - 6.7 + rnd(-0.2, 0.2), s: rnd(0.85, 1.15), ry: rnd(6.28), leaf: pick([0x4f8a3e, 0x5a9446, 0x66a04a]) }
-    ;(Math.random() < 0.35 ? hedgeF : hedge).push(o)
+  // clumps of two to four shrubs every few metres along the park edge, not a continuous hedge
+  for (let x = -L / 2 - 30; x < L / 2 + 30; x += rnd(6, 11)) {
+    if (Math.abs(x) < 5) continue // the lane
+    const n = 2 + ((Math.random() * 3) | 0),
+      z0 = -W / 2 - rnd(15, 18)
+    for (let k = 0; k < n; k++) {
+      const o = { x: x + rnd(-1.6, 1.6), z: z0 + rnd(-0.9, 0.9), s: rnd(0.7, 1.15), ry: rnd(6.28), leaf: pick([0x4f8a3e, 0x5a9446, 0x66a04a]) }
+      ;(Math.random() < 0.4 ? hedgeF : hedge).push(o)
+    }
   }
   MK.place('Bush_Common', hedge)
   MK.place('Bush_Common_Flowers', hedgeF)
@@ -205,9 +211,9 @@ function buildMegaScene() {
     for (let b = 6; b < L; b += 16) if (Math.abs(x - b) < 1.7) return true
     return false
   }
-  for (let i = 0; i < 160; i++) {
-    const x = rnd(-16, L + 16)
-    if (!nearBench(x)) drop(x, rnd(-5.15, -4.75))
+  for (let i = 0; i < 420; i++) {
+    const x = rnd(-30, L + 30)
+    if (!nearBench(x)) drop(x, rnd(-14, -4.5)) // wild margin between the pitch and the street
   }
   for (let i = 0; i < 140; i++) {
     const side = Math.random() < 0.5,
@@ -216,7 +222,7 @@ function buildMegaScene() {
     if (Math.abs(y - W / 2) < GHW + 1.2 && (side ? x > -3.4 : x < L + 3.4)) continue // keep the goal mouths clear
     drop(x, y)
   }
-  for (let i = 0; i < 90; i++) drop(rnd(-10, L + 10), rnd(W + 1.6, W + 10), 0.85)
+  for (let i = 0; i < 260; i++) drop(rnd(-14, L + 14), rnd(W + 1.2, W + 10), 1.1) // lush near touchline, in front of the camera
   for (const m in groups) MK.place(m, groups[m])
   // rocks at the corners, pebbles scattered on the dirt track
   MK.place('Rock_Medium_1', [{ x: -L / 2 - 6, z: -W / 2 - 2.5, s: 0.42, ry: 0.6 }])

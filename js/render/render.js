@@ -103,12 +103,20 @@ function cameraUpdate(dt) {
   CAM.d = lerp(CAM.d, ty, 1 - Math.pow(0.2, dt))
 }
 function placeCamera(t) {
+  if (document.body.classList.contains('bd')) {
+    // title / menu: drift slowly along the near touchline, low, looking across the park to the village
+    const x = Math.sin(t * 0.045) * 16
+    camera.position.set(x, 2.6 + Math.sin(t * 0.07) * 0.3, W / 2 + 9)
+    camera.lookAt(x * 0.55, 4.2, -W / 2 - 6)
+    placeSun(x)
+    return
+  }
   const portrait = SW < SH
   const tx = CAM.x - L / 2,
     tz = (CAM.d - W / 2) * 0.6
   const z0 = (CAM.zoom || 1) * CAMFX.zoom,
-    dist = (portrait ? 28 : 25) * z0,
-    hgt = (portrait ? 11 : 7.2) * (0.35 + 0.65 * z0)
+    dist = (portrait ? 24 : 19) * z0, // close and low, like a kid's-eye touchline camera: players fill the frame
+    hgt = (portrait ? 9 : 5.0) * (0.35 + 0.65 * z0)
   const sh = CAM.shake
   camera.position.set(tx + (sh > 0.01 ? rnd(-1, 1) * sh * 0.35 : 0), hgt + (sh > 0.01 ? rnd(-1, 1) * sh * 0.25 : 0), tz + dist)
   const aim = new THREE.Vector3(tx, TUNE.cameraAim - (portrait ? 1.2 : 0), tz - 4)
@@ -520,7 +528,7 @@ function render(t) {
     compMat.uniforms.letterbox.value = lerp(compMat.uniforms.letterbox.value, rf ? 1 : 0, 1 - Math.pow(0.002, dt))
     VFX.post(compMat.uniforms)
     compMat.uniforms.res.value.set(SW * DPR, SH * DPR)
-    compMat.uniforms.tilt.value.set(SW < SH ? 0.7 : 0.64, SW < SH ? 0.9 : 0.84)
+    compMat.uniforms.tilt.value.set(SW < SH ? 0.86 : 0.84, 1.02) // only the overhanging leaves blur: the town stays crisp
     pass(compMat, null)
   } else {
     renderer.setRenderTarget(null)

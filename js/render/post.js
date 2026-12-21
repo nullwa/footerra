@@ -14,9 +14,9 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 renderer.outputEncoding = THREE.sRGBEncoding
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.1
+renderer.toneMappingExposure = 1.0
 const scene = new THREE.Scene()
-scene.fog = new THREE.Fog(0xf0dcb8, 90, 300)
+scene.fog = new THREE.Fog(0xf0dcb8, 170, 560)
 const camera = new THREE.PerspectiveCamera(34, SW / SH, 0.5, 900)
 const USE_POST = renderer.capabilities.isWebGL2
 let RT = null,
@@ -67,7 +67,7 @@ const compMat = new THREE.ShaderMaterial({
     clip: { value: new THREE.Vector2(0.5, 900) },
     ink: { value: 1 },
     inkW: { value: 1.5 },
-    paper: { value: 1 },
+    paper: { value: 0 }, // painted-paper grain off: clean stylised 3D
     time: { value: 0 },
     res: { value: new THREE.Vector2() },
     tilt: { value: new THREE.Vector2(0.64, 0.84) },
@@ -107,12 +107,14 @@ const compMat = new THREE.ShaderMaterial({
     c+=max(b-mix(.82,.55,night),0.)*mix(.5,.9,night); // bloom (lamps bloom harder at night)
     c*=.92; c=aces(c);
     c=pow(c,mix(vec3(1.),vec3(.95,1.,1.08),warmth));                // warm the mids
-    float gx=max(0., c.g-max(c.r,c.b)); c+=vec3(.12,-.06,.02)*gx; // tame lime toward sage-olive
-    float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.12);
+    float gx=max(0., c.g-max(c.r,c.b)); c+=vec3(.08,-.04,.0)*gx; // keep greens lush, but off neon lime
+    c=mix(c, c*c*(3.-2.*c), .28); // gentle S-curve: deeper shade, brighter sunlit grass
+    float l=dot(c,vec3(.299,.587,.114)), sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+    c=mix(vec3(l),c,1.2+.2*(1.-smoothstep(.05,.4,sat))); // vibrance: muted colours (skin, kits, walls) gain most, already-rich greens little
     c+=vec3(.06,.025,-.04)*warmth*smoothstep(.45,1.,l);                       // amber highlights
     c+=vec3(-.03,.0,.035)*(1.-smoothstep(.0,.45,l));                   // cool teal shadows
-    c=mix(c, c*vec3(1.05,1.0,.92), smoothstep(.2,.9,vUv.y)*.12*warmth); // golden haze toward the top
-    vec2 lp=(vUv-vec2(.92,1.08))*vec2(1.5,1.); c+=vec3(1.,.66,.34)*exp(-dot(lp,lp)*3.2)*.1*warmth; // low-sun glow from the corner
+    c=mix(c, c*vec3(1.05,1.0,.92), smoothstep(.2,.9,vUv.y)*.05*warmth); // a touch of golden haze toward the top
+    vec2 lp=(vUv-vec2(.92,1.08))*vec2(1.5,1.); c+=vec3(1.,.66,.34)*exp(-dot(lp,lp)*3.2)*.05*warmth; // low-sun glow from the corner
     // night: moonlit blue shadows, a little less saturation, deeper vignette
     float ln=dot(c,vec3(.299,.587,.114));
     c=mix(c, mix(vec3(ln),c,.8)*vec3(.82,.9,1.12), night*.6);

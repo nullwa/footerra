@@ -36,6 +36,16 @@ const PLAYER_SKINS = {
     tie: 0xe8505b, // ponytail scrunchie
   },
 }
+// Stylised kids on one Higgsfield-generated mesh (assets/players/kid): big head, short torso, sculpted hair, so
+// no head boost, no added hair mesh and no extra girth. Looks vary skin and hair tone; face scales the painted
+// eyes, brows and mouth up to the bigger head.
+const KID = { model: 'kid', height: 1.05, head: 1.0, face: 2.7, eyes: 0x24170f, lips: 0x9c4f43, hairStyle: null }
+Object.assign(PLAYER_SKINS, {
+  kidA: { ...KID, skin: 0xd99f78, hair: 0x3a2619 },
+  kidB: { ...KID, skin: 0xf0c6a2, hair: 0xc98a3c, lips: 0xb0544a },
+  kidC: { ...KID, skin: 0x9a6442, hair: 0x1c1410 },
+  kidD: { ...KID, skin: 0xe3b08a, hair: 0x6b3a1e, lips: 0xb0544a },
+})
 // Hair styles, generated as meshes that hug each model's skull (see hairGeo in PLAYERS).
 // front / side: [hairline height above the eyes, clump length]; back: the same above the neck.
 // thick: volume over the scalp; clumps: how many locks around the hairline; tail: add a ponytail.
@@ -45,7 +55,8 @@ const HAIR_STYLES = {
   bob: { thick: 0.012, clumps: 17, front: [0.028, 0.015], side: [-0.045, 0.012], back: [-0.005, 0.012], tail: false },
 }
 // which look each match player wears (index = team * 4 + idx): mixed teams, keepers male
-const PLAYER_LOOK_FOR = (i, p) => (p && p.role === 'gk' ? 'male' : i % 2 ? 'female' : 'male')
+// (the adult 'male' / 'female' looks are still available: return them here to go back)
+const PLAYER_LOOK_FOR = (i, p) => (window.PLAYER_MODELS && PLAYER_MODELS.kid ? ['kidA', 'kidB', 'kidC', 'kidD'][(i * 3 + (i >> 2)) % 4] : p && p.role === 'gk' ? 'male' : i % 2 ? 'female' : 'male')
 
 const PLAYERS = (() => {
   const D = window.PLAYER_MODELS
@@ -287,6 +298,47 @@ const PLAYERS = (() => {
     return (BUILD_CACHE[key] = new THREE.BufferAttribute(out, 3))
   }
 
+  // --- stylised kid shading ---
+  // Three tones (warm-tinted shade, mid, sunlit), a bright rim on the sun side, a cool sky rim on the other,
+  // soft occlusion toward the feet and a faint brush grain, so the flat kit colours read as painted cloth.
+  const KID_GRAD = new THREE.DataTexture(new Uint8Array([92, 92, 92, 255, 168, 168, 168, 255, 255, 255, 255, 255]), 3, 1)
+  KID_GRAD.minFilter = KID_GRAD.magFilter = THREE.NearestFilter
+  KID_GRAD.needsUpdate = true
+  function kidHook(sh) {
+    celHook(sh)
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'varying vec3 vKidP;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKidP = position;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', `varying vec3 vKidP;
+float kh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float kn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(kh(i), kh(i + vec3(1,0,0)), f.x), mix(kh(i + vec3(0,1,0)), kh(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(kh(i + vec3(0,0,1)), kh(i + vec3(1,0,1)), f.x), mix(kh(i + vec3(0,1,1)), kh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= 0.93 + 0.14 * kn(vKidP * 46.);                  // brush grain
+  diffuseColor.rgb *= mix(0.78, 1., smoothstep(0.02, 0.32, vKidP.y));  // soft occlusion toward the feet`)
+      .replace(/#include <(output|opaque)_fragment>/, `{
+    vec3 vd = normalize(vViewPosition);
+    float fr = 1. - max(dot(normal, vd), 0.);
+    #if NUM_DIR_LIGHTS > 0
+    float lit = dot(normal, directionalLights[0].direction);
+    // shade side leans warm-violet instead of grey, like painted skin and cloth in shadow
+    outgoingLight *= mix(vec3(0.9, 0.8, 1.0), vec3(1.), smoothstep(-0.1, 0.25, lit));
+    outgoingLight += directionalLights[0].color * smoothstep(.55, .7, fr) * smoothstep(0., .5, lit) * .55;
+    #endif
+    outgoingLight += vec3(.35, .5, .7) * smoothstep(.6, .78, fr) * .22;   // sky rim
+  }
+  $&`)
+  }
+  // ink outline: an inverted hull pushed out along the skinned normal, sharing the kid's skeleton
+  const KID_INK = new THREE.MeshBasicMaterial({ color: 0x2a1a14, side: THREE.BackSide })
+  KID_INK.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += normalize(objectNormal) * 0.0055;')
+  }
+  KID_INK.customProgramCacheKey = () => 'kid-ink'
+
   function attach(k, o, look) {
     const S = PLAYER_SKINS[look] || PLAYER_SKINS.male,
       M = MODELS[S.model]
@@ -309,9 +361,10 @@ const PLAYERS = (() => {
       col[i * 3 + 2] = c.b
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: CEL_GRAD })
-    m.onBeforeCompile = celHook
-    m.customProgramCacheKey = () => 'cel-skin'
+    const kid = S.model === 'kid'
+    const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: kid ? KID_GRAD : CEL_GRAD })
+    m.onBeforeCompile = kid ? kidHook : celHook
+    m.customProgramCacheKey = () => (kid ? 'kid-skin' : 'cel-skin')
     // skeleton at the baked joints (rest pose: standing, arms down, like the rig's rest)
     const bones = [],
       J = {}
@@ -328,6 +381,12 @@ const PLAYERS = (() => {
     sk.frustumCulled = false
     sk.add(bones[0])
     sk.bind(new THREE.Skeleton(bones))
+    if (kid) {
+      const ol = new THREE.SkinnedMesh(g, KID_INK)
+      ol.frustumCulled = false
+      ol.bind(sk.skeleton, sk.bindMatrix)
+      sk.add(ol)
+    }
     bones[2].scale.setScalar(S.head)
     // face on the head bone
     const head = bones[2],
@@ -343,16 +402,18 @@ const PLAYERS = (() => {
       const eg = new THREE.Group()
       eg.position.set(...rel(e))
       head.add(eg)
+      const fs = S.face || 1 // blinking scales eg, so the face scale goes on its children
       const ball = new THREE.Mesh(eyeGeo, eyeM)
-      ball.scale.set(0.0062, 0.0085, 0.003)
+      ball.scale.set(0.0062 * fs, 0.0085 * fs, 0.003 * fs)
       eg.add(ball)
       const gl = new THREE.Mesh(eyeGeo, glintM)
-      gl.scale.setScalar(0.002)
-      gl.position.set(s * 0.0018, 0.0028, 0.0025)
+      gl.scale.setScalar(0.002 * fs)
+      gl.position.set(s * 0.0018 * fs, 0.0028 * fs, 0.0025 * fs)
       eg.add(gl)
       eyes.push(eg)
       const br = new THREE.Mesh(browGeo, browM)
-      br.position.set(...rel([e[0], e[1] + 0.016, e[2] - 0.001]))
+      br.position.set(...rel([e[0], e[1] + 0.016 * (S.face || 1), e[2] - 0.001]))
+      br.scale.setScalar(S.face || 1)
       br.rotation.z = Math.PI / 2
       head.add(br)
       brows[i] = br
@@ -360,9 +421,10 @@ const PLAYERS = (() => {
     const smile = new THREE.Mesh(smileGeo, lipM)
     smile.position.set(...rel([M.mouth[0], M.mouth[1], M.mouth[2] - 0.003]))
     smile.rotation.z = Math.PI
+    smile.scale.setScalar(S.face || 1)
     head.add(smile)
     const open = new THREE.Mesh(eyeGeo, mat(0x4a1812))
-    open.scale.set(0.0075, 0.009, 0.003)
+    open.scale.set(0.0075, 0.009, 0.003).multiplyScalar(S.face || 1)
     open.position.set(...rel(M.mouth))
     open.visible = false
     head.add(open)
@@ -480,6 +542,23 @@ if (PLAYERS) {
     const k = _makeKid(o)
     if (!o.lite) PLAYERS.attach(k, o, nextLook || 'male')
     return k
+  }
+  // sideline fans (built earlier, in characters.js) wear the stylised kid too, in their own clothes
+  if (PLAYERS.MODELS.kid && typeof FANS !== 'undefined') {
+    const tees = [0xe8504a, 0x3d7fd9, 0xf2c230, 0x9b59b6, 0x27ae60, 0xff8f3a, 0xffffff, 0xe84a8a, 0x3cc0c0, 0xf07a2a]
+    const bottoms = [0x34495e, 0x6b5a45, 0x2f5d8a, 0x3a3a3a, 0x8a6f4e]
+    FANS.forEach((k, i) =>
+      PLAYERS.attach(k, { shirt: tees[i % 10], trim: 0xffffff, shorts: bottoms[i % 5], sock: 0xf4f1ea, shoe: [0x2b2b2b, 0xe8e2d4, 0x3d7fd9][i % 3] }, ['kidA', 'kidB', 'kidC', 'kidD'][(i + 1) % 4])
+    )
+  }
+  const _poseFan = poseFan
+  poseFan = function (k, t, i) {
+    _poseFan(k, t, i)
+    if (k.pl) {
+      // the kid's thighs are shorter than the primitive rig's: sit it down onto the grass
+      if (k.sit) k.root.position.y = -0.62
+      PLAYERS.sync(k, null, 0)
+    }
   }
   rigFor = function (i, p) {
     nextLook = PLAYER_LOOK_FOR(i, p)

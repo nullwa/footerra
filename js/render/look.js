@@ -1,63 +1,28 @@
 'use strict'
-// ================= light modes: day → golden hour → dusk → night =================
+// ================= light modes: day and night =================
 // One preset per mode. Switching tweens every value over LOOK_FADE seconds (the sun sinks, lamps warm up, stars come out).
 // Switching also resets sun angle and warmth to the preset; the dev drawer can then fine-tune them.
 const LOOKS = {
+  // a warm Ghibli afternoon: high enough sun for crisp leaf shade, golden light, saturated blue sky, cream cumulus
   day: {
-    sunAngle: 50,
-    warmth: 0.35,
-    sun: [0xfff2dc, 1.2],
-    hemi: [0xcfe6ff, 0x7e8a50, 0.55],
-    rim: 0.3,
-    sky: [0x1a62c4, 0x4aa6e6, 0xa9d6ee, 0xeee6cc],
+    sunAngle: 34,
+    warmth: 0.8,
+    sun: [0xffd6a0, 1.45],
+    hemi: [0xbfd8ff, 0x6f7040, 0.4],
+    rim: 0.42,
+    sky: [0x1a5fc2, 0x4ea8e8, 0xbfe0ee, 0xffe2b8],
     glow: 0xffc780,
-    fog: 0xdfe6e2,
-    clouds: 0xffffff,
-    lamps: 0.2,
-    festoon: 0.45,
+    fog: 0xeadcc0,
+    clouds: 0xfff7ec,
+    lamps: 0.3,
+    festoon: 0.6,
     stars: 0,
     moon: 0,
     lights: 0,
-    windows: 0,
+    windows: 0.05,
     night: 0,
   },
-  golden: {
-    sunAngle: 22,
-    warmth: 1.0,
-    sun: [0xffc483, 1.12],
-    hemi: [0xc4dcff, 0x8a7a44, 0.5],
-    rim: 0.45,
-    sky: [0x1f68c6, 0x5cb0e6, 0xcfe0e6, 0xffd2a0],
-    glow: 0xffc780,
-    fog: 0xf0dcb8,
-    clouds: 0xfff6ea,
-    lamps: 0.6,
-    festoon: 1.0,
-    stars: 0,
-    moon: 0,
-    lights: 0,
-    windows: 0.15,
-    night: 0,
-  },
-  dusk: {
-    sunAngle: 7,
-    warmth: 1.35,
-    sun: [0xff9a5c, 0.9],
-    hemi: [0x9ea8e6, 0x6a4a52, 0.55],
-    rim: 0.6,
-    sky: [0x2c3f88, 0x8c80c4, 0xff9f80, 0xff7d5a],
-    glow: 0xffa070,
-    fog: 0xd9a28c,
-    clouds: 0xffb9a4,
-    lamps: 1.8,
-    festoon: 2.4,
-    stars: 0.25,
-    moon: 0,
-    lights: 0.35,
-    windows: 0.7,
-    night: 0.15,
-  },
-  // moonlight does the sun's job (cool, still casting shadows); lamps and floodlights warm the pitch
+  // moonlight does the sun's job (cool, still casting shadows); lamps, windows and floodlights warm the scene
   night: {
     sunAngle: 34,
     warmth: 0.15,
@@ -68,16 +33,16 @@ const LOOKS = {
     glow: 0xb8c8ff,
     fog: 0x1c2444,
     clouds: 0x56608e,
-    lamps: 3.2,
+    lamps: 4.5,
     festoon: 3.6,
     stars: 1,
     moon: 1,
-    lights: 1,
-    windows: 1.2,
+    lights: 1.2,
+    windows: 2.6,
     night: 1,
   },
 }
-const LOOK_ORDER = ['day', 'golden', 'dusk', 'night']
+const LOOK_ORDER = ['day', 'night']
 const LOOK_FADE = 1.6
 // the moon rises above the town, up and to the left
 const MOON_DIR = new THREE.Vector3(-0.45, 0.32, -0.83).normalize()
@@ -154,7 +119,7 @@ function writeLook(vals) {
 }
 // resetTunables = false (dev drawer fine-tuning, first load) applies at once; a mode switch fades
 function applyLook(mode, resetTunables = true, instant = false) {
-  const P = LOOKS[mode] || LOOKS.golden
+  const P = LOOKS[mode] || LOOKS.day
   TUNE.sunMode = mode
   const to = lookTarget(P, resetTunables)
   if (instant || !resetTunables) {

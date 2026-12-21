@@ -76,9 +76,9 @@ const TUNE = {
   goalSlowMo: 0.9, // real seconds of slow motion as the ball hits the net
   replaySec: 4.6, // extra goal-freeze time for the slow-motion replay; 0 turns the replay off. Pass, shoot or dash skips it
   // light and atmosphere
-  sunMode: 'golden', // 'day' | 'golden' | 'dusk' | 'night'
-  sunAngle: 22, // sun elevation in degrees
-  warmth: 1.0, // 0 = neutral grade, 1 = golden, 1.5 = very warm
+  sunMode: 'day', // 'day' | 'night'
+  sunAngle: 34, // sun elevation in degrees
+  warmth: 0.8, // 0 = neutral grade, 1 = golden, 1.5 = very warm
   cloudDrift: 1.0, // cloud and cloud-shadow speed
   cloudShadow: 0.35, // strength of drifting cloud shadows on the grass
   grassDensity: 1.0, // 0–1 share of 3D grass tufts drawn
@@ -87,7 +87,7 @@ const TUNE = {
   playerStyle: 2, // 0 = original primitive kids, 1 = Bicycle Kicks kids (bkkid.js), 2 = male/female player meshes (players.js)
   runSpeed: 0.78, // player top speed × 7.4 m/s (dashes add 50%); 1 = the original arcade pace
   playerHeight: 1.75, // player mesh height in metres (world units); the ball is 0.3 across
-  ink: 1.0, // 0–1 strength of the cel ink outlines
-  cameraAim: 2.9, // camera look-at height in metres: higher shows more sky and town, less near pitch
+  ink: 0, // 0–1 strength of the screen-space ink line on scenery (off: clean 3D look; kids have their own outline)
+  cameraAim: 2.3, // camera look-at height in metres: higher shows more sky and town, less near pitch
   cameraSide: 'near', // reserved for the Side toggle; only 'near' is built
 }

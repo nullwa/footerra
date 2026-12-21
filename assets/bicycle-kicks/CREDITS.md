@@ -6,9 +6,9 @@ Do not ship or sell these assets without confirming the licence with the authors
 
 | Folder | Contents | Used by |
 |---|---|---|
-| `town/` | hillside town mesh (custom binary: positions, part table, index lists) | `tools/bake_town.py` → `js/render/town-data.js` |
+| `town/` | hillside town mesh (no longer loaded: replaced by the painted village in `assets/art/`) (custom binary: positions, part table, index lists) | `tools/bake_town.py` → `js/render/town-data.js` |
 | `kid/` | skinned kid mesh (40-byte vertices, 13 bones) and its index list | `tools/bake_kid.py` → `js/render/kid-data.js` |
-| `backdrops/` | `park.jpg`, `floodlit.jpg` painted panoramas | title and menu backdrop (`css/style.css`) |
+| `backdrops/` | `park.jpg`, `floodlit.jpg` painted panoramas | no longer used: replaced by `assets/art/backdrop-*.jpg` |
 | `../sfx/` | 47 sound effects and voices | `tools/bake_sfx.py` → `js/audio-data.js` |
 
 The colours of the town and kids are not in the original meshes (the game paints them in shaders);

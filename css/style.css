@@ -611,7 +611,7 @@ canvas {
   }
 }
 
-/* title + menu backdrop: the painted park panoramas (Bicycle Kicks assets), day or floodlit,
+/* title + menu backdrop: original painted park panoramas (assets/art, made with Higgsfield), day or dusk,
    panning slowly across the wide picture; the live 3D scene takes over once a match starts */
 #backdrop {
   position: fixed;
@@ -621,7 +621,7 @@ canvas {
   transition: opacity 0.6s ease;
 }
 body.bd #backdrop {
-  opacity: 1;
+  opacity: 0; /* the live 3D park shows behind the menus now (see placeCamera); the painted JPGs are no longer used */
 }
 #backdrop i {
   position: absolute;
@@ -631,10 +631,8 @@ body.bd #backdrop {
   transition: opacity 1.6s ease;
 }
 #backdrop .day {
-  background-image: url(../assets/bicycle-kicks/backdrops/park.jpg);
 }
 #backdrop .lit {
-  background-image: url(../assets/bicycle-kicks/backdrops/floodlit.jpg);
   opacity: 0;
 }
 body.bd-night #backdrop .lit {

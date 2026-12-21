@@ -16,7 +16,31 @@ import base64, json, math, os, struct
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets', 'players')
 OUT = os.path.join(ROOT, 'js', 'render', 'players-data.js')
-MODELS = ['male', 'female']
+MODELS = ['male', 'female', 'kid']
+# Height warps for meshes that are not adult-proportioned. Every height threshold below was tuned on the adult
+# base meshes, so a stylised model is first squeezed into adult proportions (its landmark heights mapped onto
+# the adult ones, piecewise linear), baked, then un-warped back. Knots: (model height, adult height), 0..1.
+# kid: Higgsfield-generated stylised kid (big head, short torso): shoe top, sock top, knee, shorts hem,
+# crotch, armpit, neck, eyes.
+WARP = {
+    'kid': [(0, 0), (0.10, 0.055), (0.265, 0.23), (0.295, 0.285), (0.325, 0.407), (0.42, 0.492),
+            (0.63, 0.75), (0.745, 0.858), (0.85, 0.935), (1, 1)],
+}
+
+
+# per-model overrides of detected landmarks, in adult (warped) heights. The kid's knees touch in the mesh,
+# so the scan for the crotch (first height where nothing spans x = 0) stops at the knees.
+FIX = {'kid': {'crotch': 0.492, 'eyeX': 0.034, 'hairAbove': 0.012}}
+
+
+def pw(knots, y, inv=False):
+    """piecewise-linear map through knots (inv: adult height back to model height)"""
+    ks = [(b, a) for a, b in knots] if inv else knots
+    for (a0, b0), (a1, b1) in zip(ks, ks[1:]):
+        if y <= a1 or (a1, b1) == ks[-1]:
+            t = (y - a0) / (a1 - a0) if a1 != a0 else 0
+            return b0 + (b1 - b0) * t
+    return y
 SKIN, SHIRT, SHORTS, SOCKS, SHOES, SOLE, HAIR = range(7)
 
 # bone ids match the game rig mapping in players.js: [id, name, parent]
@@ -117,6 +141,12 @@ def bake(name):
     for e in eyes:
         for p in e: p[1] -= m0
     print(f"   foot flatten (deg): {flat_info}")
+    WK = WARP.get(name)
+    if WK:
+        for p in P: p[1] = pw(WK, p[1])
+        for e in eyes:
+            for p in e: p[1] = pw(WK, p[1])
+    uw = (lambda y: pw(WK, y, True)) if WK else (lambda y: y)
     # weld seam-split vertices so cross-section loops connect
     wid = {}; W = [wid.setdefault((round(p[0], 4), round(p[1], 4), round(p[2], 4)), len(wid)) for p in P]
     TR = [(W[I[k]], W[I[k + 1]], W[I[k + 2]], I[k], I[k + 1], I[k + 2]) for k in range(0, len(I), 3)]
@@ -159,6 +189,7 @@ def bake(name):
         y = 0.62 - k * 0.002
         if central(y) is None:
             crotch = y; break
+    crotch = FIX.get(name, {}).get('crotch', crotch)
     def leg(y, side):
         s = [c for c in section(y) if c['cx'] * side > 0]
         return min(s, key=lambda c: abs(c['cx'])) if s else {'cx': side * 0.06, 'cz': 0}
@@ -236,9 +267,9 @@ def bake(name):
         while st:
             w = st.pop()
             for o in adj.get(w, ()):
-                if o not in seen and T_(o) > tc and not blocked(wpos[o]):
+                if o not in seen and T_(o) > tc and not blocked(wpos[o]) and wpos[o][1] < neck_y:
                     seen.add(o); st.append(o)
-        extra = {w for w, q in wpos.items() if w not in seen and q[0] * s_ > chest_half + 0.01
+        extra = {w for w, q in wpos.items() if w not in seen and q[0] * s_ > chest_half + 0.01 and q[1] < neck_y
                  and T_(w) > tc + 0.04 and not blocked(q)}
         seen |= extra
         ARM[s_] = seen
@@ -289,9 +320,20 @@ def bake(name):
     else:
         eye_y = 0.935
     for i, p in enumerate(P):
-        if p[1] > neck_y + 0.02 and (p[1] > eye_y + 0.035 or (p[2] < hcz - 0.02 and p[1] > neck_y + 0.045)):
+        if p[1] > neck_y + 0.02 and (p[1] > eye_y + FIX.get(name, {}).get('hairAbove', 0.035) or (p[2] < hcz - 0.02 and p[1] > neck_y + 0.045)):
             RG[i] = HAIR
 
+    # ---- back to the model's own proportions (no-op for the adult meshes)
+    if WK:
+        for p in P: p[1] = uw(p[1])
+        for k in list(J):
+            if not k.startswith('_dir') and not k.startswith('_len'): J[k] = [J[k][0], uw(J[k][1]), J[k][2]]
+        for side, s in (('L', -1), ('R', 1)):
+            v = sub(J['_wrist' + side], J['arm' + side]); L = math.sqrt(dot(v, v)) + 0.105
+            J['_dir' + side] = norm(v); J['_len' + side] = L
+            J['fore' + side] = add(J['arm' + side], mul(J['_dir' + side], (L - 0.105) * 0.52))
+        if eyes: eye_c = [[e[0], uw(e[1]), e[2]] for e in eye_c]
+        eye_y, neck_y, hip_y = uw(eye_y), uw(neck_y), uw(hip_y)
     # ---- lower the arms to hang at the sides (posing.js rest pose: arms down)
     for side, s in (('L', -1), ('R', 1)):
         d = J['_dir' + side]
@@ -314,12 +356,13 @@ def bake(name):
     if eyes:
         eye_pos = [[e[0], e[1], e[2] + 0.004] for e in eye_c]
     else:
-        ex = 0.021
+        ex = FIX.get(name, {}).get('eyeX', 0.021)
         eye_pos = [[s * ex, eye_y, front_z(s * ex, eye_y) - 0.003] for s in (-1, 1)]
     mouth_y = eye_y - 0.42 * (eye_y - neck_y)
     mouth = [0, mouth_y, front_z(0, mouth_y, 0.006) + 0.001]
-    back = [p for p in P if abs(p[0]) < 0.02 and abs(p[1] - 0.73) < 0.01]
-    back_pt = [0, 0.73, min(p[2] for p in back) - 0.003]
+    by = uw(0.73)
+    back = [p for p in P if abs(p[0]) < 0.02 and abs(p[1] - by) < 0.01]
+    back_pt = [0, by, min(p[2] for p in back) - 0.003]
 
     print(f"{name}: verts {n} tris {len(I) // 3} crotch {crotch:.3f} torso-half {th:.3f} chest-half {chest_half:.3f} armpit {armpit:.3f} neck {neck_y:.3f} eye-y {eye_y:.3f}")
     for b in BONES:

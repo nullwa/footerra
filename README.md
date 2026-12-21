@@ -27,7 +27,8 @@ css/style.css           HUD, menus, dev drawer
 js/core/config.js       constants, helpers, event Bus, live TUNE values
 js/core/game.js         simulation: rules, physics, AI, input handling; emits events, exposes snapshot()
 js/render/post.js       renderer, camera, tilt-shift / bloom / colour grade
-js/render/environment.js  pitch and park textures, sky, cumulus, town, dappled leaf shade, night lights, goals
+js/render/environment.js  pitch and park textures, sky, cumulus, street, painted hillside village, dappled leaf shade, night lights, goals
+js/render/town-paint-data.js  generated: the painted village strips (day + night) as data URIs, so file:// still works
 js/render/characters.js kid models (cel ramp + sun rim)
 js/render/megakit.js    places the Stylized Nature MegaKit trees, bushes, plants and rocks
 js/render/megakit-data.js  generated: the baked MegaKit models (do not edit, see below)
@@ -43,8 +44,10 @@ js/ui/hud.js            DOM HUD, driven by snapshot() and events
 js/ui/flow.js           menus and screens
 js/ui/devdrawer.js      live tuning panel
 js/main.js              fixed 120 Hz loop
+assets/art/             original painted backdrops and village strips (see assets/art/CREDITS.md)
 assets/rive/            drop .riv files here
 assets/glTF, Textures/  Quaternius Stylized Nature MegaKit source (only read by the bake)
+assets/players/kid/     the stylised kid footballer mesh (Higgsfield), baked by tools/bake_players.py
 tools/bake_megakit.py   bakes the MegaKit into js/render/megakit-data.js
 docs/rive-migration.md  artboards, view models, triggers, swap checklist
 ```
