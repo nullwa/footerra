@@ -2,160 +2,626 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-    <title>Overhead! — 4v4 Park Football</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:ital,wght@0,700;1,800&family=Kaushan+Script&family=Patrick+Hand&display=swap" />
-    <link rel="stylesheet" href="css/style.css" />
+    <title>Footerra, 4v4 park football</title>
+    <meta
+      name="claude:search"
+      content="A playable 3D football game: two teams of four anime-style kids, each with a goalkeeper, on a sunlit park pitch with cel shading and ink outlines. Pass, lob, charge shots, slide tackle and score overhead kicks against the computer, with keyboard, gamepad or touch controls, three difficulty levels, day and night." />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&display=swap" />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1d1512;
+        --paper: #f6efe0;
+        --hi: #f7cf3d;
+        --home: #c9472f;
+        --away: #2a8a85;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #24452c;
+        color: var(--ink);
+        font:
+          500 16px/1.4 Mali,
+          'Comic Sans MS',
+          cursive;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: none;
+      }
+      canvas#c {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        outline: 0;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        color: inherit;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 11px;
+        background: none;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #e6dabd;
+      }
+      button[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--home);
+        outline-offset: 2px;
+      }
+      .card {
+        background: var(--paper);
+        border: 3px solid var(--ink);
+        border-radius: 20px 25px 19px 27px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
   </head>
   <body>
-    <!-- hand-drawn edges: parchment and ink panels run through this wobble -->
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="7" result="n" />
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-      <filter id="roughS" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="3" result="n" />
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </svg>
-    <canvas id="c"></canvas>
-    <canvas id="ov"></canvas>
-    <div id="backdrop"><i class="day"></i><i class="lit"></i></div>
-    <div id="nogl" class="hand" style="position: fixed; inset: 0; display: none; place-items: center; color: #fff; font-size: 20px; text-align: center; padding: 20px">
-      This game needs WebGL. Try another browser or turn on hardware acceleration.
-    </div>
-
+    <canvas id="c" tabindex="-1" aria-label="Football match"></canvas>
+    <style>
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 0;
+        right: 0;
+        display: none;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .playing #hud {
+        display: flex;
+      }
+      #sb {
+        display: flex;
+        align-items: stretch;
+        overflow: hidden;
+        font-weight: 700;
+        font-size: 18px;
+        border-radius: 14px 17px 13px 18px;
+      }
+      #sb > * {
+        padding: 7px 12px;
+      }
+      #sb .t {
+        color: #fff;
+        display: flex;
+        align-items: center;
+      }
+      #sb .h {
+        background: var(--home);
+      }
+      #sb .a {
+        background: var(--away);
+      }
+      #hs,
+      #as {
+        font-size: 24px;
+        line-height: 1.1;
+        min-width: 40px;
+        text-align: center;
+      }
+      #hs,
+      #as,
+      #clock {
+        display: grid;
+        place-items: center;
+      }
+      #clock {
+        background: var(--ink);
+        color: var(--paper);
+        min-width: 74px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      #pauseB {
+        pointer-events: auto;
+        position: fixed;
+        top: 10px;
+        right: 12px;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        display: none;
+        place-items: center;
+      }
+      .playing #pauseB {
+        display: grid;
+      }
+      #radar {
+        position: fixed;
+        left: 12px;
+        top: 12px;
+        width: 156px;
+        height: 96px;
+        background: rgba(29, 21, 18, 0.42);
+        border-radius: 12px;
+        display: none;
+        pointer-events: none;
+      }
+      .playing #radar {
+        display: block;
+      }
+      .touch #big {
+        top: 22%;
+      }
+      .touch #radar {
+        top: 10px;
+        left: 10px;
+        transform: scale(0.8);
+        transform-origin: top left;
+      }
+      .touch.tall #radar {
+        top: 64px;
+      }
+      #st {
+        position: fixed;
+        left: 14px;
+        top: 114px;
+        width: 152px;
+        height: 9px;
+        border: 2px solid var(--ink);
+        border-radius: 6px;
+        background: rgba(29, 21, 18, 0.5);
+        display: none;
+        overflow: hidden;
+      }
+      .playing #st {
+        display: block;
+      }
+      .touch #st {
+        top: 92px;
+        left: 12px;
+        width: 120px;
+      }
+      .touch.tall #st {
+        top: 146px;
+      }
+      #stam {
+        display: block;
+        height: 100%;
+        background: var(--hi);
+      }
+      #keys {
+        position: fixed;
+        left: 16px;
+        bottom: 12px;
+        color: var(--paper);
+        display: none;
+        gap: 4px 12px;
+        font-size: 14px;
+        text-shadow: 0 1px 3px #000a;
+      }
+      .playing #keys {
+        display: flex;
+      }
+      .touch #keys {
+        display: none !important;
+      }
+      kbd {
+        font: inherit;
+        font-weight: 700;
+        background: var(--paper);
+        color: var(--ink);
+        border: 2px solid var(--ink);
+        border-radius: 7px;
+        padding: 0 6px;
+        text-shadow: none;
+      }
+      #big {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: max(76px, 9%);
+        text-align: center;
+        pointer-events: none;
+        color: var(--c);
+        -webkit-text-stroke: 0;
+      }
+      #bigT {
+        font-weight: 700;
+        font-size: clamp(44px, 10vw, 110px);
+        line-height: 1;
+        paint-order: stroke;
+        -webkit-text-stroke: 14px var(--ink);
+      }
+      #bigS {
+        display: inline-block;
+        font-weight: 700;
+        font-size: clamp(18px, 2.6vw, 28px);
+        color: var(--paper);
+        paint-order: stroke;
+        -webkit-text-stroke: 7px var(--ink);
+        margin-top: 8px;
+      }
+      #big.in #bigT {
+        animation: pop 0.38s cubic-bezier(0.2, 1.7, 0.4, 1);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.3) rotate(-5deg);
+          opacity: 0;
+        }
+      }
+      #ctl {
+        position: fixed;
+        inset: 0;
+        display: none;
+        pointer-events: none;
+      }
+      .touch.playing #ctl {
+        display: block;
+      }
+      #pad {
+        position: absolute;
+        left: 0;
+        top: 120px;
+        bottom: 0;
+        width: 52%;
+        pointer-events: auto;
+      }
+      #stick {
+        position: fixed;
+        left: -56px;
+        top: -56px;
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        border: 3px solid rgba(246, 239, 224, 0.7);
+        background: rgba(29, 21, 18, 0.25);
+      }
+      #stick i {
+        position: absolute;
+        inset: 28px;
+        border-radius: 50%;
+        background: var(--paper);
+        border: 3px solid var(--ink);
+      }
+      #stick.run i {
+        background: var(--hi);
+      }
+      #ctl button {
+        position: absolute;
+        pointer-events: auto;
+        border-radius: 50%;
+        background: rgba(246, 239, 224, 0.92);
+        border: 3px solid var(--ink);
+        width: 76px;
+        height: 76px;
+        padding: 0;
+        font-size: 15px;
+        touch-action: none;
+      }
+      #ctl button.on {
+        background: var(--hi);
+      }
+      #bs {
+        right: 20px;
+        bottom: calc(74px + env(safe-area-inset-bottom));
+        width: 92px !important;
+        height: 92px !important;
+        font-size: 18px !important;
+      }
+      #bp {
+        right: 118px;
+        bottom: calc(26px + env(safe-area-inset-bottom));
+      }
+      #bl {
+        right: 112px;
+        bottom: calc(122px + env(safe-area-inset-bottom));
+        width: 62px !important;
+        height: 62px !important;
+      }
+    </style>
     <div id="hud">
-      <div id="score" class="disp">
-        <div class="tile t0" id="s0">0</div>
-        <div class="tile t1" id="s1">0</div>
-        <div id="clock">1:30</div>
-      </div>
-      <div id="hint" class="hand">Arrows to move</div>
-      <div id="rot" class="hand" style="position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); display: none">↻ Turn your phone sideways for the best view</div>
-      <div id="topbtns">
-        <span id="drillBtns" style="display: none; gap: 8px"
-          ><button class="ib disp" id="dr1" title="Cross drill">1</button><button class="ib disp" id="dr2" title="Bicycle drill">2</button><button class="ib" id="drR" title="Reset">↺</button></span
-        ><button class="ib" id="sunB" title="Light: day, golden hour, dusk, night (N)">🌇</button><button class="ib" id="mute" title="Sound (M)">🔊</button><button class="ib" id="devB" title="Dev drawer (`)">⚙</button
-        ><button class="ib" id="pauseB" title="Pause">❚❚</button>
-      </div>
+      <div id="sb" class="card" role="group" aria-label="Score"><span class="t h" id="hn"></span><span id="hs">0</span><span id="clock">3:00</span><span id="as">0</span><span class="t a" id="an"></span></div>
     </div>
-
-    <div id="touch">
-      <div id="stick"><div id="knob"></div></div>
-      <div id="btns">
-        <button class="tb disp" id="bShoot" data-k="shoot">SHOOT</button>
-        <button class="tb disp" id="bPass" data-k="pass">PASS</button>
-        <button class="tb disp" id="bLob" data-k="lob">LOB</button>
-        <button class="tb disp" id="bThru" data-k="thru">SLIDE</button>
-        <button class="tb disp" id="bDash" data-k="dash">DASH</button>
-      </div>
+    <button id="pauseB" class="card" aria-label="Pause">
+      <svg width="18" height="20" aria-hidden="true"><path d="M3 1h4v18H3zM11 1h4v18h-4z" fill="#1d1512" /></svg>
+    </button>
+    <canvas id="radar" width="312" height="192" aria-hidden="true"></canvas>
+    <div id="st" aria-hidden="true"><i id="stam"></i></div>
+    <div id="keys" aria-hidden="true">
+      <span><kbd>J</kbd> pass, switch</span><span><kbd>K</kbd> shoot, tackle</span><span><kbd>L</kbd> lob</span><span><kbd>Shift</kbd> sprint</span>
     </div>
-
-    <div id="title" class="scr show">
-      <h1 class="disp">OVER<span>HEAD!</span></h1>
-      <div class="sub disp" id="startTxt">PRESS ENTER TO START</div>
+    <div id="big" role="status" hidden>
+      <div id="bigT"></div>
+      <div id="bigS"></div>
     </div>
-
-    <div id="menu" class="scr">
-      <div class="card hand">
-        <h2 class="disp">LET'S PLAY</h2>
-        <div class="lead">After-school football in the park</div>
-        <button class="opt sel" data-m="quick">
-          <span class="st">▶</span><span><b class="disp">QUICK PLAY</b><small>A 90-second match against the AI.</small></span>
-        </button>
-        <button class="opt" data-m="practice">
-          <span class="st">◎</span><span><b class="disp">FREE PRACTICE</b><small>No clock. Drills on 1 and 2, R to reset.</small></span>
-        </button>
-        <button class="opt" data-m="diff">
-          <span class="st" id="diffStars">★★</span
-          ><span
-            ><b class="disp">‹ <span id="diffName">AFTER-SCHOOL DERBY</span> ›</b><small id="diffDesc">Quicker passing, some pressure.</small></span
-          >
-        </button>
-        <button class="opt" data-m="size">
-          <span class="st">◆</span
-          ><span
-            ><b class="disp">‹ <span id="sizeName">4 V 4</span> ›</b><small>Team size</small></span
-          >
-        </button>
-        <div class="row"><button class="lnk disp" id="toControls">CONTROLS</button><button class="lnk disp" id="toTitle">BACK</button></div>
-      </div>
+    <div id="ctl">
+      <div id="pad"></div>
+      <div id="stick" hidden><i></i></div>
+      <button data-b="lob" id="bl">Lob</button><button data-b="pass" id="bp">Pass</button><button data-b="shoot" id="bs">Shoot</button>
     </div>
-
-    <div id="controls" class="scr">
-      <div class="card hand">
-        <h2 class="disp">CONTROLS</h2>
-        <div class="lead">Keyboard (touch buttons appear on phones)</div>
-        <div class="keys">
-          <span class="k">ARROWS</span><span>Move</span> <span class="k">S</span><span>Pass · defending: switch player</span> <span class="k">D</span><span>Hold to charge, release on gold · defending: poke tackle</span>
-          <span class="k">W</span><span>Through ball · defending: slide tackle</span> <span class="k">A</span><span>Lob or cross · defending: call a teammate to press</span> <span class="k">SPACE</span><span>Dash</span>
-          <span class="k">ESC · M · N</span><span>Pause · sound · light mode</span> <span class="k">`</span><span>Dev drawer</span> <span class="k">1 · 2 · R</span><span>Practice: cross drill · bicycle drill · reset</span>
+    <style>
+      .scr {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        padding: 16px;
+        overflow: auto;
+        touch-action: pan-y;
+      }
+      .scr .card {
+        padding: 20px 22px;
+        margin: auto;
+        width: min(430px, 100%);
+      }
+      #menu {
+        place-items: center start;
+        padding-left: max(16px, 5vw);
+      }
+      #menu .card {
+        margin: auto 0;
+      }
+      h1 {
+        font-size: clamp(40px, 6vw, 56px);
+        line-height: 1;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 34px;
+        line-height: 1.1;
+        margin: 0 0 10px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 7px 0;
+      }
+      .row > span {
+        font-weight: 600;
+      }
+      .seg {
+        display: flex;
+        gap: 2px;
+      }
+      .sw {
+        width: 44px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+      }
+      .sw::before {
+        content: '';
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--a);
+        border: 2px solid var(--ink);
+      }
+      .sw[aria-pressed='true'] {
+        background: var(--hi);
+      }
+      .go {
+        width: 100%;
+        min-height: 58px;
+        font-size: 22px;
+        font-weight: 700;
+        background: var(--home);
+        color: #fff;
+        border: 3px solid var(--ink);
+        border-radius: 15px 19px 14px 20px;
+        margin-top: 12px;
+      }
+      .go:hover {
+        background: var(--home);
+        filter: brightness(1.1);
+      }
+      .alt {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+      }
+      .alt button {
+        flex: 1;
+        border: 2px solid var(--ink);
+      }
+      .how {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 5px 12px;
+        margin: 14px 0 0;
+        font-size: 15px;
+        align-items: baseline;
+      }
+      .how dt {
+        white-space: nowrap;
+      }
+      .how dd {
+        margin: 0;
+      }
+      .touch .kb,
+      body:not(.touch) .tc {
+        display: none;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0 4px;
+      }
+      td,
+      th {
+        padding: 5px;
+        border-top: 2px solid #1d151222;
+        font-weight: 600;
+        text-align: center;
+      }
+      td {
+        font-size: 20px;
+        font-weight: 700;
+        width: 28%;
+      }
+      #endS {
+        font-size: 60px;
+        font-weight: 700;
+        line-height: 1;
+        margin-bottom: 8px;
+      }
+      #end .card {
+        text-align: center;
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        text-align: center;
+        color: var(--paper);
+        font-size: 20px;
+        background: #24452c;
+      }
+      #load div {
+        width: 220px;
+        height: 14px;
+        border: 3px solid var(--ink);
+        border-radius: 9px;
+        background: #1d151266;
+        overflow: hidden;
+      }
+      #bar {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--hi);
+      }
+      @media (max-width: 700px), (max-height: 560px) {
+        .scr .card {
+          padding: 14px 16px;
+        }
+        #menu {
+          place-items: end center;
+          padding-left: 16px;
+        }
+        #menu .card {
+          margin: auto auto 0;
+        }
+        h1 {
+          font-size: 36px;
+        }
+        .how {
+          font-size: 14px;
+          margin-top: 10px;
+        }
+        #sb {
+          font-size: 15px;
+        }
+        #sb > * {
+          padding: 6px 9px;
+        }
+        #sb #clock {
+          min-width: 62px;
+        }
+        .go {
+          min-height: 52px;
+        }
+        .tall #hud {
+          justify-content: flex-start;
+          left: 10px;
+        }
+      }
+    </style>
+    <div id="menu" class="scr" hidden>
+      <div class="card">
+        <h1>Footerra</h1>
+        <p>Four against four in the park, keepers included.</p>
+        <div class="row">
+          <span>Your shirts</span>
+          <div class="seg" id="oKit" role="group" aria-label="Your shirts"></div>
         </div>
-        <div style="font-size: 17px">★ <b>Bicycle kick:</b> when the ball is chest to head high near you, a cyan ring appears. Press <b>D</b>.</div>
-        <div class="row"><span></span><button class="lnk disp" id="ctlBack">DONE</button></div>
+        <div class="row">
+          <span>Rivals</span>
+          <div class="seg" id="oLvl" role="group" aria-label="Rival difficulty"></div>
+        </div>
+        <div class="row">
+          <span>Match</span>
+          <div class="seg" id="oMin" role="group" aria-label="Match length"></div>
+        </div>
+        <button class="go" id="playB">Play</button>
+        <div class="alt"><button class="nightB">Night</button><button class="muteB">Sound</button></div>
+        <dl class="how kb">
+          <dt><kbd>WASD</kbd> or arrows</dt>
+          <dd>Move, and aim shots and passes</dd>
+          <dt><kbd>J</kbd></dt>
+          <dd>Pass. Without the ball: switch player</dd>
+          <dt><kbd>K</kbd></dt>
+          <dd>Hold to shoot. Without the ball: slide tackle. High ball near goal: overhead kick</dd>
+          <dt><kbd>L</kbd> <kbd>Shift</kbd></dt>
+          <dd>Lob, sprint</dd>
+        </dl>
+        <dl class="how tc">
+          <dt>Left thumb</dt>
+          <dd>Move and aim. Push further to sprint</dd>
+          <dt>Right thumb</dt>
+          <dd>Pass, lob, hold to shoot. Without the ball: switch or tackle. High ball near goal: volley</dd>
+        </dl>
       </div>
     </div>
-
-    <div id="pause" class="scr">
-      <div class="card hand">
-        <h2 class="disp">PAUSED</h2>
-        <div class="lead">Catch your breath.</div>
-        <button class="opt sel" id="resume">
-          <span class="st">▶</span><span><b class="disp">RESUME</b></span>
-        </button>
-        <button class="opt" id="quit">
-          <span class="st">⟲</span><span><b class="disp">QUIT TO MENU</b></span>
-        </button>
+    <div id="pause" class="scr" hidden>
+      <div class="card">
+        <h2>Paused</h2>
+        <button class="go" id="resume">Keep playing</button>
+        <div class="alt"><button id="restart">Restart</button><button id="quit">Menu</button></div>
+        <div class="alt"><button class="nightB">Night</button><button class="muteB">Sound</button></div>
       </div>
     </div>
-
-    <div id="end" class="scr">
-      <div class="card hand">
-        <h2 class="disp" id="endT">FULL TIME</h2>
-        <div class="lead" id="endLead"></div>
-        <div id="endScore" class="disp"></div>
-        <button class="opt sel" id="again">
-          <span class="st">▶</span><span><b class="disp">PLAY AGAIN</b></span>
-        </button>
-        <button class="opt" id="toMenu">
-          <span class="st">☰</span><span><b class="disp">MENU</b></span>
-        </button>
+    <div id="end" class="scr" hidden>
+      <div class="card">
+        <h2 id="endT"></h2>
+        <div id="endS"></div>
+        <table>
+          <tbody id="stats"></tbody>
+        </table>
+        <button class="go" id="again">Play again</button>
+        <div class="alt"><button id="toMenu">Menu</button></div>
       </div>
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-    <script>
-      if (!window.THREE) document.getElementById('nogl').style.display = 'grid'
+    <div id="load" role="status">
+      <span id="loadT">Walking to the park…</span>
+      <div><i id="bar"></i></div>
+    </div>
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
     </script>
-    <!-- core (no rendering) → presentation → UI → loop. Classic scripts so the game runs straight from file:// -->
-    <script src="js/core/config.js"></script>
-    <script src="js/render/post.js"></script>
-    <!-- Quaternius Stylized Nature MegaKit, baked by tools/bake_megakit.py; delete these two lines to fall back to procedural trees -->
-    <script src="js/render/megakit-data.js"></script>
-    <script src="js/render/megakit.js"></script>
-    <script src="js/render/environment.js"></script>
-    <script src="js/render/characters.js"></script>
-    <script src="js/render/props.js"></script>
-    <script src="js/render/posing.js"></script>
-    <script src="js/render/kid-data.js"></script>
-    <script src="js/render/bkkid.js"></script>
-    <script src="js/render/players-data.js"></script>
-    <script src="js/render/players.js"></script>
-    <script src="js/render/look.js"></script>
-    <script src="js/render/render.js"></script>
-    <script src="js/render/vfx.js"></script>
-    <script src="js/render/rive-adapter.js"></script>
-    <script src="js/audio-data.js"></script>
-    <script src="js/audio.js"></script>
-    <script src="js/input.js"></script>
-    <script src="js/core/game.js"></script>
-    <script src="js/ui/hud.js"></script>
-    <script src="js/ui/flow.js"></script>
-    <script src="js/ui/devdrawer.js"></script>
-    <script src="js/main.js"></script>
+    <script type="module" src="./game.js"></script>
   </body>
 </html>
