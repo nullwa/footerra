@@ -36,7 +36,7 @@ def sculpt(f,lo,hi,h=.1,tris=4000):
     if (n*N[F[:,0]]).sum()<0: F=F[:,::-1]
     return V,F,N
 # ---- scene container
-PLAIN,TILE,STONE,COBBLE,GLASS,AWN,LATTICE,DOOR,SEA,BARK,FROND,FIELD,LAMP,FAR,SAND,GRASS,CORE=range(17)
+PLAIN,TILE,STONE,COBBLE,GLASS,AWN,LATTICE,DOOR,SEA,BARK,FROND,FIELD,LAMP,FAR,SAND,GRASS,CORE,CLOTH,WALL=range(19)
 class World:
     def __init__(s,seed=1): s.parts=[]; s.leaves=[]; s.glow=[]; s.lamps=[]; s.M=np.eye(4); s.r=np.random.RandomState(seed); s.movers={}
     def u(s,a=0,b=1): return a+(b-a)*s.r.rand()
@@ -104,13 +104,13 @@ class World:
     def crown(s,clumps,col,size=.16,dens=1.0,core='#2c4a22',sun=(-.594,.735,.325)):
         C=A([[*s.pt(c[:3]),c[3]*np.linalg.norm(s.M[0,:3])] for c in clumps]); L=A(sun)
         for c in clumps: s.ball(c[0],c[1],c[2],c[3]*.80,c[3]*.72,c[3]*.80,core,CORE,8,0)
-        base=lin(col)
+        base=lin(col); cc0=C[:,:3].mean(0)-A([0,.25,0])*np.ptp(C[:,1]); sp=np.maximum(np.ptp(C[:,:3],axis=0),.4)
         for x,y,z,r in C:
             n=int(100*r*r*dens*(.16/size)**1.6)+8; u=s.r.uniform(-1,1,n); a=s.r.uniform(0,6.283,n); q=np.sqrt(1-u*u); d=np.c_[q*np.cos(a),u,q*np.sin(a)]; e=r*s.r.uniform(.72,1.14,n); P=A([x,y,z])+d*e[:,None]*A([1,.88,1]); keep=d[:,2]>-.55
             sunv=np.ones(n); sky=np.ones(n)
             for X,Y,Z,Rr in C:
                 o=A([X,Y,Z])-P; t=o@L; m=np.linalg.norm(o-t[:,None]*L,axis=1); sunv*=np.where((t>.05),ss(Rr*.62,Rr*1.02,m)*.92+.08,1); h=o[:,1]; w=np.hypot(o[:,0],o[:,2]); sky*=np.where(h>Rr*.3,1-.55*ss(Rr*1.3,Rr*.3,w),1)
-            hue=s.r.uniform(.84,1.18,(n,1)); cc=base*hue*A([1,1,.9+.2*s.r.rand()]); s.leaves.append(np.c_[P,d,cc,size*s.r.uniform(.6,1.4,n),s.r.uniform(0,6.283,n),sunv,sky][keep])
+            hue=s.r.uniform(.84,1.18,(n,1)); big=(P-cc0)/sp; big/=np.linalg.norm(big,axis=1,keepdims=True)+1e-6; d=d*.62+big*.62; d/=np.linalg.norm(d,axis=1,keepdims=True)+1e-6; cc=base*hue*A([1,1,.9+.2*s.r.rand()]); s.leaves.append(np.c_[P,d,cc,size*s.r.uniform(.6,1.4,n),s.r.uniform(0,6.283,n),sunv,sky][keep])
     def flowers(s,P,col,size=.12): P=A([s.pt(p) for p in P]); n=len(P); s.leaves.append(np.c_[P,np.tile([-.3,.7,.6],(n,1)),np.tile(lin(col),(n,1))*s.r.uniform(.85,1.15,(n,1)),size*s.r.uniform(.7,1.3,n),s.r.uniform(0,6.283,n),np.ones(n),np.ones(n)])
     def light(s,x,y,z,r=4,col='#ffb850',power=60,pool=True):
         p=s.pt((x,y,z)); s.glow.append([*p,r,*lin(col)]); 

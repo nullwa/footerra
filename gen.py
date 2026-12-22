@@ -14,4 +14,5 @@ out=(helpers+a+rigfn+adders+decals+b.replace('#LOCK',lock)+pose+c.split('#GLB')[
 out=out.replace("LITE='lite' in sys.argv","GAME='game' in sys.argv   # game: light meshes in players/, clips only in the first file\nLITE=GAME or 'lite' in sys.argv")
 out=out.replace('for nme,(fn,T) in CL.items():','for nme,(fn,T) in (CL.items() if not GAME or fname.endswith("striker.glb") else []):').replace('g=dict(asset','g=dict(**(dict(animations=anims) if anims else {}),asset').replace(',animations=anims,accessors',',accessors')
 out=out.replace('int(round(T*30))+1','int(round(T*(48 if nme in GAIT else 30)))+1')
+
 open('build.py','w').write(out)
