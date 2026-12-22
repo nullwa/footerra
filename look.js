@@ -5,11 +5,11 @@ import { mood, noise } from './toon.js';
 export const world = { uTime: { value: 0 }, uNight: { value: 0 }, uMap: { value: null }, uSunDir: { value: new THREE.Vector3(-4.2, 5.2, 2.3).normalize() } };
 export const light = `${noise}
 uniform sampler2D uMap; vec4 land(vec2 p){ return texture2D(uMap,p/vec2(80.,60.)+.5); }   // baked once: shade, two colour noises, worn grass
-float sunny(vec2 p){ return smoothstep(.47,.53,land(p).r+(vn(vec3(p*8.,2.))-.5)*.12);}`;
+float sunny(vec2 p){ return smoothstep(.435,.495,land(p).r+(vn(vec3(p*8.,2.))-.5)*.12);}`;
 export function bakeLand(renderer) {
   const t = new THREE.WebGLRenderTarget(1600, 1200, { depthBuffer: false }), s = new THREE.Scene(), c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, blending: THREE.NoBlending, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 u; ${noise}
 float fb(vec2 p){return vn(vec3(p,1.7))*.55+vn(vec3(p*2.3,4.1))*.28+vn(vec3(p*5.1,8.3))*.17;}
-void main(){ vec2 p=(u-.5)*vec2(80.,60.),q=abs(p); float in_=1.-smoothstep(0.,2.5,max(q.x-12.5,q.y-7.)); float m=fb(p*vec2(.27,.38)+vec2(3.1,17.7))+.055*in_-.055*(1.-in_)-.10*smoothstep(7.5,12.,-p.y);
+void main(){ vec2 p=(u-.5)*vec2(80.,60.),q=abs(p); float in_=1.-smoothstep(0.,2.5,max(q.x-12.5,q.y-7.)); float m=fb(p*vec2(.27,.38)+vec2(3.1,17.7))+.055*in_-.055*(1.-in_)-.03*smoothstep(7.5,12.,-p.y);
  float wear=smoothstep(.62,.8,vn(vec3(p*1.7,12.))+.35*exp(-dot(vec2(q.x-12.3,p.y),vec2(q.x-12.3,p.y))*.5)-.05); gl_FragColor=vec4(m,vn(vec3(p*3.3,5.)),vn(vec3(p*1.1,3.)),wear); }` })));
   renderer.setRenderTarget(t); renderer.render(s, c); renderer.setRenderTarget(null); world.uMap.value = t.texture;
 }

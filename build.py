@@ -316,14 +316,26 @@ def idle(t,T=2.4):   # ready stance: low, wide, weight rolling from foot to foot
     p.leg('L',[.175,.070,.115],ry(20),knee_out=7); p.leg('R',[-.165,.078+.006*max(0,s),-.115],ry(-24)*rx(5+5*max(0,s)),knee_out=7)
     p.arm('L',down=6+2*b,swing=-4-5*s,elbow=42+3*b,hand=rx(8)); p.arm('R',down=2+2*b,swing=6+5*s,elbow=50+3*b,hand=rx(8))
     p.r['hair']=rx(-5+3*sn(2*u+.15))*rz(4*sn(u+.1)); p.blink(bl(t,1.3)); brow(p,0); p.ball(BALL+A([.02,0,.0]),rx(20)*ry(10)); return p
-def run(t,T=.62):
-    p=Pose(); u=t/T; p.body((0,-.062+.034*cs(2*u+.08),0),rx(13)*ry(12*sn(u+.25)),ry(-9*sn(u+.25))*rx(5),ry(-15*sn(u+.25))*rx(4),rx(-6),rx(-13+2*cs(2*u))*ry(12*sn(u+.25)))
-    for s,o,x in(('L',0,.06),('R',.5,-.06)):
-        q=(u+o)%1
-        if q<.38: k=q/.38; z=.27-.60*k; y=.072+.05*max(0,(k-.55)/.45)**2; f=-14*(1-k)**2+48*max(0,k-.45)
-        else: k=(q-.38)/.62; e=k*k*(3-2*k); z=-.33+.60*e; y=.122*(1-k)+.072*k+.30*np.sin(np.pi*k**.75); f=26+52*np.sin(np.pi*min(1,k*1.15))*(1-k)-40*k
-        p.leg(s,[x,y,z],rx(f)); w=-cs(u+o); p.arm(s,down=20,swing=4+50*w,elbow=82+16*w)
-    p.r['hair']=rx(-16+8*cs(2*u+.3))*rz(5*sn(u)); p.blink(0); brow(p,-.001); p.ball([.03,.105,.66+.07*sn(u)],rx(360*u)); return p
+GAIT=dict( # share of the cycle on the ground, foot in front / behind, lift, lean, hips, bounce, arm swing, elbow, twist
+ walk=(.60,.21,-.23,.07,4,-.030,.012,20,26,6), jog=(.40,.25,-.29,.17,10,-.062,.026,34,66,9), run=(.30,.29,-.37,.30,14,-.082,.036,50,84,12), sprint=(.25,.33,-.43,.38,20,-.098,.040,62,92,14))
+def gait(kind):
+    st,zf,zb,lift,lean,hy,bob,arm,elb,tw=GAIT[kind]; hard=dict(walk=.25,jog=.6,run=1,sprint=1.15)[kind]
+    def f(t,T=1):
+        p=Pose(); u=t/T; b=-cs(2*(u-st/2)); r=cs(u-st*.3); sw=sn(u-st/2)
+        p.body((.012*cs(u-st/2)*(1.4-hard*.5),hy+bob*b,0),rx(lean*.62)*ry(tw*r)*rz(-3.2*cs(u-st/2)),ry(-tw*.7*r)*rx(lean*.24),ry(-tw*1.15*r)*rx(lean*.2)*rz(2.0*cs(u-st/2)),rx(-lean*.3),rx(-lean*.78-2*b)*ry(tw*.9*r))
+        for s,o,x in(('L',0,.058),('R',.5,-.058)):
+            q=(u+o)%1
+            if q<st: k=q/st; z=zf+(zb-zf)*k; h=max(0,(k-.52)/.48); y=.070+.085*hard*h*h*(1-.25*h); a=-(15*(1-k)**2)*min(1,hard*1.1)+58*min(1,hard)*h**1.4
+            else:
+                k=(q-st)/(1-st); e=k*k*(3-2*k); e=.75*e+.25*k; z=zb+(zf-zb)*e; y0=.070+.064*hard; y=y0*(1-k)+.070*k+lift*np.sin(np.pi*k**.78)**1.15
+                a=(58*min(1,hard))*(1-k)**1.2+46*hard*np.sin(np.pi*min(1,k*1.2))*(1-k)-15*min(1,hard*1.1)*k**2
+            p.leg(s,[x*(1.25-.35*hard),y,z],rx(a)); w=-cs(q-st*.35); p.arm(s,down=22-4*hard,swing=3+arm*w+4*hard,elbow=elb+arm*.32*w,hand=rx(-6))
+        p.r['hair']=rx(-3-10*hard+7*hard*cs(2*u+.3))*rz(4*hard*sn(u)); p.blink(0); brow(p,-.0012*hard); p.ball(BALL); return p
+    return f
+def skid(t,T=.6):   # planting hard to stop or cut back
+    p=Pose(); b=sn(t/T); p.body((.02,-.20+.006*b,-.10),rx(-13)*ry(-24),rx(10)*ry(6),rx(12)*ry(10),rx(-2),rx(-4)*ry(10))
+    p.leg('R',[-.12,.085,.36],ry(-34)*rx(-10)); p.leg('L',[.17,.10,-.16],ry(26)*rx(30),knee_out=10); p.arm('L',down=-30,swing=-26,elbow=46); p.arm('R',down=-24,swing=30,elbow=52)
+    p.r['hair']=rx(14); p.blink(0); brow(p,-.002); p.ball(BALL); return p
 def kick(t,T=2):
     p=Pose(); st=.72; K=lambda *k:float(key(t,k)); ya=K((0,0),(.5,-38),(st,8),(1.0,46),(1.35,30),(2,0)); le=K((0,0),(.5,8),(st,-9),(1,-18),(1.4,-4),(2,0)); cr=K((0,1),(.3,.3),(1.4,.3),(2,1))
     p.body(key(t,[(0,[0,-.06,0]),(.3,[.03,-.05,.04]),(.55,[.075,-.075,.06]),(st,[.085,-.045,.07]),(1,[.085,-.012,.09]),(1.4,[.03,-.04,.04]),(2,[0,-.06,0])]),ry(ya*.55)*rx(le*.7+9*cr),ry(-ya*.35)*rx(-le*.5+7*cr),ry(-ya*.75)*rx(-le*.9+7),rx(-2),ry(ya*.45)*rx(K((0,-12),(.5,8),(st,12),(1,-8),(2,-12))))
@@ -404,7 +416,44 @@ def sit(t,T=2.4):
 def ground(t,T=2.4):
     p=Pose(); u=t/T; b=sn(u); p.body((0,-.76+.12,0),rx(-16),rx(14+b),rx(12),rx(-2),rx(4+2*b))
     p.leg('L',[.16,.07,.40],ry(14),knee_out=10); p.leg('R',[-.16,.07,.36],ry(-14),knee_out=10); p.arm('L',down=10,swing=52,elbow=44); p.arm('R',down=10,swing=50,elbow=46); p.r['hair']=rx(-2); p.blink(0); brow(p,.001); p.ball(BALL); return p
-CL={'idle':(idle,2.4),'run':(run,.62),'kick':(kick,2),'cheer':(cheer,1.2),'pass':(pass_,.5),'slide':(slide,.95),'diveL':(diveL,1.15),'diveR':(diveR,1.15),'hold':(hold,2.4),'throw':(throw,.6),'overhead':(overhead,1.25),'stumble':(stumble,.8),'sad':(sad,2.8),'shuffle':(shuffle,.5),'sit':(sit,2.4),'ground':(ground,2.4)}
+def feint(t,T=.42):   # step over, sell it with the shoulders
+    p=Pose(); K=lambda *k:float(key(t,k)); w=K((0,0),(.13,1),(.27,-.8),(T,0)); d=K((0,0),(.1,1),(.32,1),(T,0))
+    p.body((.11*w,-.09-.07*d,.0),rx(13)*rz(-9*w)*ry(-14*w),rx(9)*rz(-5*w),rx(7)*ry(-20*w)*rz(-7*w),rx(-6),rx(-14)*ry(22*w))
+    p.leg('L',[.17+.06*w,.07,-.06],ry(18)); p.leg('R',key(t,[(0,[-.12,.08,0]),(.09,[-.02,.24,.34]),(.18,[.16,.18,.40]),(.27,[-.18,.10,.22]),(T,[-.15,.07,.02])]),ry(-14)*rx(8*d))
+    p.arm('L',down=-12-16*w,swing=16*w,elbow=44); p.arm('R',down=-12+16*w,swing=-16*w,elbow=44); p.r['hair']=rz(9*w); p.blink(0); brow(p,.001); p.ball(BALL); return p
+def rollL(t,T=.36):   # sole on the ball, drag it across
+    p=Pose(); K=lambda *k:float(key(t,k)); d=K((0,0),(.12,1),(.24,.8),(T,0))
+    p.body((.10*d,-.09-.05*d,0),rx(12)*rz(-8*d),rx(8),rx(7)*ry(10*d),rx(-6),rx(-14))
+    p.leg('R',key(t,[(0,[-.12,.09,.04]),(.10,[-.02,.24,.30]),(.24,[.20,.22,.22]),(T,[.02,.08,.06])]),rx(-12*d)); p.leg('L',key(t,[(0,[.15,.07,.02]),(.18,[.17,.16,-.04]),(.30,[.30,.07,.02]),(T,[.18,.07,.02])]),ry(12))
+    p.arm('L',down=-20*d,swing=4,elbow=40); p.arm('R',down=-6*d,swing=12,elbow=46); p.r['hair']=rz(10*d); p.blink(0); brow(p,0); p.ball(BALL); return p
+rollR=lambda t,T=.36:mirror(rollL(t,T))
+def drag(t,T=.40):    # stop it dead and turn away
+    p=Pose(); K=lambda *k:float(key(t,k)); d=K((0,0),(.12,1),(.26,.7),(T,0))
+    p.body((0,-.10-.12*d,-.08*d),rx(12-20*d)*ry(26*d),rx(9),rx(7)*ry(16*d),rx(-4),rx(-12+8*d))
+    p.leg('R',key(t,[(0,[-.12,.08,.10]),(.10,[-.08,.24,.42]),(.26,[-.10,.20,.06]),(T,[-.14,.07,-.04])]),rx(-14*d)); p.leg('L',[.17,.07,-.05-.06*d],ry(24)); p.arm('L',down=-26*d,swing=-20*d,elbow=42); p.arm('R',down=-20*d,swing=24*d,elbow=46); p.r['hair']=rx(12*d); p.blink(0); brow(p,-.001); p.ball(BALL); return p
+def poke(t,T=.42):    # standing tackle
+    p=Pose(); K=lambda *k:float(key(t,k)); d=K((0,0),(.09,1),(.20,.9),(T,0))
+    p.body((.02,-.09-.12*d,.10*d),rx(14+6*d)*ry(20*d),rx(8),rx(6)*ry(10*d),rx(-6),rx(-16))
+    p.leg('R',key(t,[(0,[-.14,.08,-.06]),(.09,[-.02,.13,.60]),(.20,[.04,.12,.56]),(T,[-.14,.07,0])]),ry(-32*d)*rx(-8*d)); p.leg('L',[.16,.07,-.05],ry(18)*rx(14*d)); p.arm('L',down=-24*d,swing=34*d,elbow=40); p.arm('R',down=-18*d,swing=-30*d,elbow=46); p.r['hair']=rx(-8*d); p.blink(0); brow(p,-.002); p.ball(BALL); return p
+def header(t,T=.72):
+    p=Pose(); K=lambda *k:float(key(t,k)); j=K((0,0),(.08,-.4),(.24,1),(.32,1),(.50,0),(T,0)); w=K((0,0),(.16,-1),(.26,1),(.42,.6),(T,0)); a=max(j,0)
+    p.body((0,-.05+.30*a+.22*min(j,0),0),rx(6+14*w),rx(6+16*w),rx(4+14*w),rx(8*w),rx(-8+18*w)); h=.27*a
+    p.leg('L',[.12,.07+h,.02-.14*a],rx(34*a)*ry(8)); p.leg('R',[-.12,.07+h+.10*a,-.05-.18*a],rx(50*a)*ry(-8)); p.arm('L',down=-30*a+4,swing=-24*w,elbow=60); p.arm('R',down=-30*a+4,swing=-24*w,elbow=60); p.r['hair']=rx(-14*w); p.blink(K((0,0),(.22,1),(.30,1),(.4,0),(T,0))); brow(p,-.002); p.ball(BALL); return p
+def shield(t,T=1.6):  # wide, low, arm across the defender
+    p=Pose(); u=t/T; b=cs(2*u); s=sn(u); p.body((.03*s,-.16-.012*b,-.03),rx(16)*ry(18)*rz(2*s),rx(10),rx(8)*ry(6),rx(-6),rx(-16)*ry(-34))
+    p.leg('L',[.21,.07,.10],ry(26),knee_out=8); p.leg('R',[-.20,.075,-.12],ry(-30)*rx(6),knee_out=8); p.arm('L',down=-18+2*b,swing=6,elbow=34); p.arm('R',down=-46+2*b,swing=-26,elbow=30); p.r['hair']=rx(-4+3*b); p.blink(0); brow(p,-.001); p.ball(BALL); return p
+def wheel(t,T=1):    # running away with the arms out
+    p=gait('run')(t,T); u=t/T; b=.5+.5*sn(u); a=rz(7*sn(u))
+    p.arm('L',down=-44+5*b,swing=2,elbow=12); p.arm('R',down=-44+5*(1-b),swing=2,elbow=12); p.r['chest']=p.r['chest']*rx(-9)*a; p.r['head']=p.r['head']*rx(6); brow(p,.003); return p
+def kneel(t,T=1.6):  # knee slide, chest out, fists clenched
+    p=Pose(); u=t/T; b=sn(u); p.body((0,-.415+.006*b,0),rx(-14+1.5*b),rx(-8),rx(-12+2*b),rx(-4),rx(-10-3*b))
+    p.leg('L',[.17,.055,-.36],rx(74)*rz(-6)); p.leg('R',[-.17,.055,-.36],rx(74)*rz(6))
+    p.arm('L',down=-26+4*b,swing=-10,elbow=52+6*b); p.arm('R',down=-26+4*b,swing=-10,elbow=52+6*b); p.r['hair']=rx(-8+3*b); p.blink(.96); brow(p,.0025); p.ball(BALL); return p
+def fist(t,T=1.1):   # bouncing on the toes, pumping a fist
+    p=Pose(); u=t/T; b=abs(sn(u)); w=cs(2*u); j=.045*b
+    p.body((.012*sn(u),-.045+j,0),rx(6),rx(3),rx(-2-3*b),rx(-3),rx(-9)*ry(6*sn(u)))
+    p.leg('L',[.12,.07+j*.9,.05],ry(12)*rx(14*b)); p.leg('R',[-.12,.07+j*.9,-.04],ry(-12)*rx(14*b)); p.arm('R',down=-96+10*w,swing=10,elbow=66+20*w); p.arm('L',down=-12,swing=14+8*w,elbow=78); p.r['hair']=rx(-3+5*w); p.blink(0); brow(p,.002); p.ball(BALL); return p
+CL={'idle':(idle,2.4),'walk':(gait('walk'),1),'jog':(gait('jog'),1),'run':(gait('run'),1),'sprint':(gait('sprint'),1),'skid':(skid,.6),'kick':(kick,2),'cheer':(cheer,1.2),'pass':(pass_,.5),'slide':(slide,.95),'diveL':(diveL,1.15),'diveR':(diveR,1.15),'hold':(hold,2.4),'throw':(throw,.6),'overhead':(overhead,1.25),'stumble':(stumble,.8),'sad':(sad,2.8),'shuffle':(shuffle,.5),'wheel':(wheel,1),'kneel':(kneel,1.6),'fist':(fist,1.1),'feint':(feint,.42),'rollL':(rollL,.36),'rollR':(rollR,.36),'drag':(drag,.40),'poke':(poke,.42),'header':(header,.72),'shield':(shield,1.6),'sit':(sit,2.4),'ground':(ground,2.4)}
 # ================= GLB
 lin=lambda h:[((int(h[i:i+2],16)/255+.055)/1.055)**2.4 for i in(0,2,4)]
 def export(COL,fname,size):
@@ -434,7 +483,7 @@ def export(COL,fname,size):
     skin=dict(joints=list(range(len(B))),skeleton=0,inverseBindMatrices=acc(ibm.astype('<f4').reshape(-1,16),5126,'MAT4'))
     anims=[]
     for nme,(fn,T) in (CL.items() if not GAME or fname.endswith("striker.glb") else []):
-        ts=np.linspace(0,T,int(round(T*30))+1); ps=[fn(min(t,T-1e-9) if nme!='kick' else t,T) for t in ts]; ti=acc(ts.astype('<f4'),5126,'SCALAR',None,True); sm=[];ch=[]
+        ts=np.linspace(0,T,int(round(T*(48 if nme in GAIT else 30)))+1); ps=[fn(min(t,T-1e-9) if nme!='kick' else t,T) for t in ts]; ti=acc(ts.astype('<f4'),5126,'SCALAR',None,True); sm=[];ch=[]
         def tr(b,path,a,ty): sm.append(dict(input=ti,output=acc(a.astype('<f4'),5126,ty),interpolation='LINEAR')); ch.append(dict(sampler=len(sm)-1,target=dict(node=BI[b],path=path)))
         for b in par:
             # every clip writes every animated channel, so cross-fades always return to rest

@@ -1,0 +1,1 @@
+const {Match}=await import('./sim.js');let g=[0,0],w=[0,0];for(let i=0;i<260;i++){const m=new Match({human:false,minutes:3,seed:i*131+9});let k=0;while(m.phase!=='over'&&k++<36000){m.step(1/60);m.events.length=0}g[0]+=m.score[0];g[1]+=m.score[1];if(m.winner>=0)w[m.winner]++}console.log('goals',g,'wins',w)
