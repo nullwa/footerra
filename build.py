@@ -80,7 +80,7 @@ def stroke(mat,f,pts,w,off,wf,taper=1,sg=None,n=10,smooth=True):
     T=np.gradient(c,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True)+1e-9; S=np.cross(grad(f,c),T); t=np.linspace(0,1,len(c))
     ww=w*(np.sin(np.pi*np.clip(t*.94+.03,0,1))**.6 if taper==1 else (1-t)**.7 if taper==2 else np.ones_like(t))
     k=A([-1,-.33,.33,1])/2; V=project(f,(c[:,None]+S[:,None]*(ww[:,None]*k)[:,:,None]).reshape(-1,3),3)
-    F=[];
+    F=[]; 
     for i in range(len(c)-1):
         for j in range(3): a=i*4+j; F+=[[a,a+4,a+1],[a+1,a+4,a+5]]
     lay(mat,f,V,A(F),off,wf)
@@ -137,7 +137,7 @@ def lock(az0,el0,az1,el1,wd,th=.034,lift=1.17,tip=1.12,flick=0,sway=0,n=13,m=10)
     F=[]
     for i in range(n-1):
         for j in range(m): x,y=i*m+j,i*m+(j+1)%m; F+=[[x,y,x+m],[y,y+m,x+m]]
-    F+=[[n*m,(j+1)%m,j] for j in range(m)]; F=A(F); N=vnorm(V,F);
+    F+=[[n*m,(j+1)%m,j] for j in range(m)]; F=A(F); N=vnorm(V,F); 
     if ((V[:n*m]-np.repeat(c,m,0))*N[:n*m]).sum()<0: F=F[:,::-1]; N=-N
     N[(n-1)*m:n*m]=T[-1]
     g=np.r_[np.repeat(t,m),0]**1.6*.75; add('hair',V,F,N,W(len(V),head=1-g,hair=g))
@@ -232,7 +232,7 @@ def clothes(num):
         for sg in(1,-1):
             for q,w in[([[.030,.665],[.070,.640],[.125,.640]],.020),([[.060,.472],[.070,.520],[.090,.570]],.016),([[.135,.476],[.134,.515],[.140,.560]],.013)]: stroke('shorts_fold',shorts0,A(q)*A([m,1]),w,.0016,w_shorts,sg=sg,taper=2,n=8)
             stroke('ink',shorts0,A([[.022,.672],[.055,.652],[.095,.650]])*A([m,1]),.0055,.003,w_shorts,sg=sg,taper=2,n=6); stroke('ink',shorts0,A([[.104,.470],[.106,.505],[.114,.540]])*A([m,1]),.0055,.003,w_shorts,sg=sg,taper=2,n=6)
-    if num=='7':
+    if num=='7': 
         stroke('print',shirt0,[[.036,1.085],[-.036,1.085]],.018,.0040,w_torso,taper=0,sg=-1,smooth=False); stroke('print',shirt0,[[-.029,1.086],[-.012,1.045],[.008,.985]],.019,.0043,w_torso,taper=0,sg=-1)
 def limbs(glove):
     arm0=lambda p:smin(smin(cap(p,SH,EL,.040,.028),cap(p,EL,WR+ARM*.01,.028,.0195),.02),ell_dir(p,EL+ARM*.055,.029),.02)
@@ -362,13 +362,13 @@ def slide(t,T=.95):
 def diveL(t,T=1.15):
     p=Pose(); K=lambda *k:float(key(t,k)); d=K((0,0),(.10,.12),(.30,1),(.78,1),(T,0)); air=K((0,0),(.10,-.25),(.26,1),(.46,0),(T,0)); up=K((0,0),(.22,1),(.74,1),(T,0))
     p.body((.42*d,-.10+.26*max(air,0)+.3*min(air,0)-(.50*d if t>.26 else .50*d*ss(.12,.30,t)*.6),0),rz(-80*d)*rx(8*(1-d)),rz(-6*d)*rx(7*(1-d)),rz(-6*d)*rx(5*(1-d)),rz(8*d),rz(16*d)*rx(-10*(1-d)))
-    k=1-d; h=p.t['hips'];
+    k=1-d; h=p.t['hips']; 
     for s,g,o in(('L',[.17,.07,.06],[.10,-.60,.03]),('R',[-.17,.07,-.04],[-.16,-.50,-.14])):
         w=h+p.r['hips'].apply(A(o,float)); w[1]=max(w[1],.06); p.leg(s,A(g)*k+w*d,p.r['hips'] if d>.5 else ID,8)
     p.arm('L',down=6-128*up,swing=6*up,elbow=44-36*up); p.arm('R',down=6-112*up,swing=22*up,elbow=44-26*up); p.r['hair']=rz(20*d); p.blink(0); brow(p,.001); p.ball(BALL); return p
 diveR=lambda t,T=1.15:mirror(diveL(t,T))
 def hold(t,T=2.4):
-    p=idle(t,T);
+    p=idle(t,T); 
     for m,s in((1,'L'),(-1,'R')): p.aim(s,[.42*m,-.80,.30],[-.38*m,-.02,.92],[-.6*m,.2,0])
     return p
 def throw(t,T=.6):
@@ -379,7 +379,7 @@ def throw(t,T=.6):
 def overhead(t,T=1.25):
     p=Pose(); K=lambda *k:float(key(t,k)); th=K((0,10),(.12,14),(.40,-112),(.62,-98),(.90,-78),(T,8)); y=K((0,-.06),(.12,-.18),(.38,.34),(.62,-.56),(.90,-.56),(T,-.06)); tk=K((0,0),(.14,0),(.28,1),(.62,.9),(.9,.55),(T,0))
     p.body((0,y,-.12*tk),rx(th),rx(8*(1-tk)+10*tk),rx(6+8*tk),rx(6*tk),rx(-10+34*tk))
-    k=1-tk; h=p.t['hips']; kr=K((0,0),(.26,0),(.42,1),(.62,.6),(1,0));
+    k=1-tk; h=p.t['hips']; kr=K((0,0),(.26,0),(.42,1),(.62,.6),(1,0)); 
     for s,g,o in(('R',[-.15,.07,-.06],A([-.07,-.42,.28])*(1-kr)+A([-.05,-.10,.62])*kr),('L',[.15,.07,.08],A([.09,-.30,.42])*(1-kr)+A([.09,-.55,.16])*kr)):
         w=h+p.r['hips'].apply(A(o,float)); w[1]=max(w[1],.07); p.leg(s,A(g)*k+w*tk,p.r['hips']*rx(20) if tk>.5 else ID,6)
     p.arm('L',down=6-52*tk,swing=-20*tk,elbow=40-16*tk); p.arm('R',down=6-52*tk,swing=-20*tk,elbow=40-16*tk); p.r['hair']=rx(20*tk); p.blink(0); brow(p,-.002); p.ball(BALL); return p
@@ -398,7 +398,13 @@ def shuffle(t,T=.5):
     p.leg('L',[.20+.09*s,.07+.07*max(0,cs(u)),.04],ry(14)); p.leg('R',[-.20+.09*s,.07+.07*max(0,-cs(u)),.04],ry(-14))
     for m in'LR': p.arm(m,down=-4,swing=22,elbow=62)
     p.r['hair']=rx(-4+4*b); p.blink(0); brow(p,-.001); p.ball(BALL); return p
-CL={'idle':(idle,2.4),'run':(run,.62),'kick':(kick,2),'cheer':(cheer,1.2),'pass':(pass_,.5),'slide':(slide,.95),'diveL':(diveL,1.15),'diveR':(diveR,1.15),'hold':(hold,2.4),'throw':(throw,.6),'overhead':(overhead,1.25),'stumble':(stumble,.8),'sad':(sad,2.8),'shuffle':(shuffle,.5)}
+def sit(t,T=2.4):
+    p=Pose(); u=t/T; b=sn(u); p.body((0,-.76+.08,0),rx(-4),rx(8+b),rx(8),rx(-4),rx(-4+2*b)*ry(8*sn(u+.2)))
+    p.leg('L',[.12,-.37,.36],ry(10)); p.leg('R',[-.11,-.37,.32],ry(-8)); p.arm('L',down=20,swing=34,elbow=48); p.arm('R',down=20,swing=30,elbow=52); p.r['hair']=rx(-2); p.blink(0); brow(p,.001); p.ball(BALL); return p
+def ground(t,T=2.4):
+    p=Pose(); u=t/T; b=sn(u); p.body((0,-.76+.12,0),rx(-16),rx(14+b),rx(12),rx(-2),rx(4+2*b))
+    p.leg('L',[.16,.07,.40],ry(14),knee_out=10); p.leg('R',[-.16,.07,.36],ry(-14),knee_out=10); p.arm('L',down=10,swing=52,elbow=44); p.arm('R',down=10,swing=50,elbow=46); p.r['hair']=rx(-2); p.blink(0); brow(p,.001); p.ball(BALL); return p
+CL={'idle':(idle,2.4),'run':(run,.62),'kick':(kick,2),'cheer':(cheer,1.2),'pass':(pass_,.5),'slide':(slide,.95),'diveL':(diveL,1.15),'diveR':(diveR,1.15),'hold':(hold,2.4),'throw':(throw,.6),'overhead':(overhead,1.25),'stumble':(stumble,.8),'sad':(sad,2.8),'shuffle':(shuffle,.5),'sit':(sit,2.4),'ground':(ground,2.4)}
 # ================= GLB
 lin=lambda h:[((int(h[i:i+2],16)/255+.055)/1.055)**2.4 for i in(0,2,4)]
 def export(COL,fname,size):
@@ -432,7 +438,7 @@ def export(COL,fname,size):
         def tr(b,path,a,ty): sm.append(dict(input=ti,output=acc(a.astype('<f4'),5126,ty),interpolation='LINEAR')); ch.append(dict(sampler=len(sm)-1,target=dict(node=BI[b],path=path)))
         for b in par:
             # every clip writes every animated channel, so cross-fades always return to rest
-            q=A([p.r.get(b,ID).as_quat() for p in ps])
+            q=A([p.r.get(b,ID).as_quat() for p in ps]) 
             for i in range(1,len(q)):
                 if q[i]@q[i-1]<0: q[i]*=-1
             if b!='root': tr(b,'rotation',q,'VEC4')

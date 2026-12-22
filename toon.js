@@ -1,31 +1,25 @@
 // Anime cel shading + rough ink outlines for the park squad (.glb files from build.py).
 // Any three.js r150+ scene with one shadow-casting DirectionalLight.
-import * as THREE from 'three'
+import * as THREE from 'three';
 
-export const mood = {
-  // shared by everything: change these to relight the scene
-  uSun: { value: new THREE.Color(1.08, 1.02, 0.9) }, // multiplies lit areas
-  uShade: { value: new THREE.Color(0.47, 0.43, 0.52) }, // multiplies shadow areas
-  uRim: { value: new THREE.Color(1, 0.9, 0.45) }, // hard sunlit edge
-}
+export const mood = {                                     // shared by everything: change these to relight the scene
+  uSun:   { value: new THREE.Color(1.08, 1.02, .90) },    // multiplies lit areas
+  uShade: { value: new THREE.Color(.47, .43, .52) },      // multiplies shadow areas
+  uRim:   { value: new THREE.Color(1, .90, .45) },        // hard sunlit edge
+};
 export const noise = `
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
- mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`
+ mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 
 /** opts: tint = colour cast of the shadow, face = round out head normals, rough = raggedness of the shadow edge, flat = unshaded */
 export function toon(color, opts = {}) {
-  const o = { tint: [1, 1, 1], face: 0, rough: 0.42, scale: 26, rim: 1, flat: 0, ...opts }
+  const o = { tint: [1, 1, 1], face: 0, rough: .42, scale: 26, rim: 1, flat: 0, ...opts };
   return new THREE.ShaderMaterial({
-    lights: true,
-    side: o.side ?? THREE.FrontSide,
+    lights: true, side: o.side ?? THREE.FrontSide,
     uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), mood, {
-      uColor: { value: new THREE.Color(color) },
-      uTint: { value: new THREE.Vector3(...o.tint) },
-      uK: { value: new THREE.Vector4(o.face, o.rough, o.scale, o.flat) },
-      uR: { value: o.rim },
-    }),
+      uColor: { value: new THREE.Color(color) }, uTint: { value: new THREE.Vector3(...o.tint) }, uK: { value: new THREE.Vector4(o.face, o.rough, o.scale, o.flat) }, uR: { value: o.rim } }),
     vertexShader: `
 #include <common>
 #include <skinning_pars_vertex>
@@ -66,14 +60,11 @@ void main(){
  c=mix(c,c*.55+uRim*.55,e*uR*.75);
  gl_FragColor=vec4(mix(c,uColor*mix(uShade*1.5,uSun,.75),uK.w),1.);
  #include <colorspace_fragment>
-}`,
-  })
+}` });
 }
 /** Ink line: the mesh pushed out along its normals, back faces only. Width follows distance so it reads at match-camera range. */
 export function ink(color = '#1d1512', width = 1) {
-  return new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uW: { value: width } },
+  return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uColor: { value: new THREE.Color(color) }, uW: { value: width } },
     vertexShader: `
 #include <common>
 #include <skinning_pars_vertex>
@@ -90,48 +81,19 @@ void main(){
 }`,
     fragmentShader: `uniform vec3 uColor; void main(){ gl_FragColor=vec4(uColor,1.);
  #include <colorspace_fragment>
-}`,
-  })
+}` });
 }
-const SKIN = [1.52, 1.2, 1.0],
-  FLAT = { flat: 1 }
-const LOOK = {
-  skin: { tint: SKIN, face: 0.6, rough: 0.34 },
-  skin_fold: FLAT,
-  ink: FLAT,
-  brow: FLAT,
-  white: { tint: [1.3, 1.3, 1.3], rim: 0, face: 0.6 },
-  iris: FLAT,
-  mouth: FLAT,
-  print: { rim: 0 },
-  hair: { rough: 0.7, scale: 34, tint: [1.15, 1.1, 1.15] },
-  shirt: { rough: 0.44, scale: 17 },
-  shorts: { rough: 0.5, scale: 17 },
-  shirt_fold: { ...FLAT },
-  shorts_fold: { ...FLAT },
-  ball_white: { rough: 0.2 },
-  ball_patch: { rim: 0 },
-}
-const LINED = new Set(['skin', 'hair', 'shirt', 'shorts', 'sock', 'shoe', 'sole', 'band', 'glove', 'ball_white'])
+const SKIN = [1.52, 1.20, 1.0], FLAT = { flat: 1 };
+const LOOK = { skin: { tint: SKIN, face: .6, rough: .34 }, skin_fold: FLAT, ink: FLAT, brow: FLAT, white: { tint: [1.3, 1.3, 1.3], rim: 0, face: .6 }, iris: FLAT, mouth: FLAT, print: { rim: 0 },
+  hair: { rough: .7, scale: 34, tint: [1.15, 1.1, 1.15] }, shirt: { rough: .44, scale: 17 }, shorts: { rough: .5, scale: 17 }, shirt_fold: { ...FLAT }, shorts_fold: { ...FLAT }, ball_white: { rough: .2 }, ball_patch: { rim: 0 } };
+const LINED = new Set(['skin', 'hair', 'shirt', 'shorts', 'sock', 'shoe', 'sole', 'band', 'glove', 'ball_white']);
 /** Dress a loaded player. Returns { name: material }, so kits can be recoloured at run time. */
 export function dress(root) {
-  const mats = {},
-    list = []
-  root.traverse((m) => m.isMesh && list.push(m))
-  const line = ink()
+  const mats = {}, list = []; root.traverse(m => m.isMesh && list.push(m)); const line = ink();
   for (const m of list) {
-    const name = m.material.name
-    m.material = mats[name] = toon(m.material.color, LOOK[name])
-    m.castShadow = LINED.has(name)
-    m.receiveShadow = true
-    m.frustumCulled = false
-    if (!LINED.has(name)) continue
-    const o = m.clone()
-    o.bind(m.skeleton, m.bindMatrix)
-    o.material = line
-    o.castShadow = o.receiveShadow = false
-    o.name = 'line_' + name
-    m.parent.add(o)
+    const name = m.material.name; m.material = mats[name] = toon(m.material.color, LOOK[name]); m.castShadow = LINED.has(name); m.receiveShadow = true; m.frustumCulled = false;
+    if (!LINED.has(name)) continue;
+    const o = m.clone(); o.bind(m.skeleton, m.bindMatrix); o.material = line; o.castShadow = o.receiveShadow = false; o.name = 'line_' + name; m.parent.add(o);
   }
-  return mats
+  return mats;
 }
