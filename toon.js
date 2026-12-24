@@ -7,18 +7,24 @@ export const mood = {                                     // shared by everythin
   uShade: { value: new THREE.Color(.47, .43, .52) },      // multiplies shadow areas
   uRim:   { value: new THREE.Color(1, .90, .45) },        // hard sunlit edge
 };
-export const noise = `
+export const slowNoise = `
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
- mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+ mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`; // the long way round, for things painted once
+// one small tile of random numbers, shared by every shader: a smooth 3D noise then costs a single look-up
+export const uNz = (() => { const n = 256, A = new Uint16Array(n * n * 2), v = new Float32Array(n * n); let s = 9; for (let i = 0; i < n * n; i++) v[i] = (s = s * 16807 % 2147483647) / 2147483647; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = (y * n + x) * 2; A[k + 1] = THREE.DataUtils.toHalfFloat(v[y * n + x]); A[k] = THREE.DataUtils.toHalfFloat(v[(y + 239) % n * n + (x + 37) % n]); } const t = new THREE.DataTexture(A, n, n, THREE.RGFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { value: t }; })();
+export const noise = `
+float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+uniform sampler2D uNz;
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 u=mod(i.xy+vec2(37.,239.)*i.z,256.)+f.xy;vec2 g=texture2D(uNz,(u+.5)/256.).yx;return mix(g.x,g.y,f.z);}`;
 
 /** opts: tint = colour cast of the shadow, face = round out head normals, rough = raggedness of the shadow edge, flat = unshaded */
 export function toon(color, opts = {}) {
   const o = { tint: [1, 1, 1], face: 0, rough: .42, scale: 26, rim: 1, flat: 0, ...opts };
   return new THREE.ShaderMaterial({
     lights: true, side: o.side ?? THREE.FrontSide,
-    uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), mood, {
+    uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), mood, { uNz,
       uColor: { value: new THREE.Color(color) }, uTint: { value: new THREE.Vector3(...o.tint) }, uK: { value: new THREE.Vector4(o.face, o.rough, o.scale, o.flat) }, uR: { value: o.rim } }),
     vertexShader: `
 #include <common>
@@ -64,7 +70,7 @@ void main(){
 }
 /** Ink line: the mesh pushed out along its normals, back faces only. Width follows distance so it reads at match-camera range. */
 export function ink(color = '#1d1512', width = 1) {
-  return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uColor: { value: new THREE.Color(color) }, uW: { value: width } },
+  return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uNz, uColor: { value: new THREE.Color(color) }, uW: { value: width } },
     vertexShader: `
 #include <common>
 #include <skinning_pars_vertex>

@@ -12,7 +12,7 @@ void main(){ float k=vL.x, a=atan(u.y,u.x), r=length(u)*(1.+.24*(vn(vec3(cos(a)*
  float ink=max(smoothstep(.80,.84,r),smoothstep(hole+.13,hole+.09,h)*step(.03,hole)); float lit=step(.02,dot(u,vec2(-.55,.75))+.25*(vn(vec3(u*3.,vL.y))-.5)); vec3 c=mix(vC*uShade*1.7,vC*uSun,lit); gl_FragColor=vec4(mix(c,vC*uShade*.42,ink),1.);
 #include <colorspace_fragment>
 }` })); puffs.frustumCulled = false; puffs.renderOrder = 3; S.add(puffs);
-  const fg = inst(F, [['aP', 4], ['aL', 2]]), flash = new THREE.Mesh(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, vertexShader: 'attribute vec4 aP; attribute vec2 aL; varying vec2 u,vL; void main(){ float c=cos(aL.y),s=sin(aL.y); u=position.xy*2.; vL=aL; vec4 mv=viewMatrix*vec4(aP.xyz,1.); mv.xy+=mat2(c,s,-s,c)*position.xy*aP.w; gl_Position=projectionMatrix*mv; }',
+  const fg = inst(F, [['aP', 4], ['aL', 2]]), flash = new THREE.Mesh(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uNz: world.uNz }, vertexShader: 'attribute vec4 aP; attribute vec2 aL; varying vec2 u,vL; void main(){ float c=cos(aL.y),s=sin(aL.y); u=position.xy*2.; vL=aL; vec4 mv=viewMatrix*vec4(aP.xyz,1.); mv.xy+=mat2(c,s,-s,c)*position.xy*aP.w; gl_Position=projectionMatrix*mv; }',
     fragmentShader: `varying vec2 u,vL; ${noise}
 void main(){ float k=vL.x; if(k<=0.) discard; float a=atan(u.y,u.x), n=9., f=abs(fract(a/6.2832*n)-.5)*2., len=mix(.34,.95,pow(f,1.6))*(.72+.5*vn(vec3(floor(a/6.2832*n+.5)*3.,vL.y,1.))); float r=length(u), o=mix(.0,.95,smoothstep(.45,1.,k)); if(r>len||r<len*o) discard; vec3 c=r>len*.80?vec3(.02,.012,.01):r>len*.50?vec3(.96,.62,.05):vec3(1.,.97,.82); gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
